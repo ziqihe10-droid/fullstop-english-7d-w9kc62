@@ -1,0 +1,24 @@
+.word-module { min-width: 0; }
+.word-module h2, .word-module h3, .word-module p { overflow-wrap: anywhere; }
+.word-module h2 { line-height: 1.28; }
+.word-day-card h2 { margin: .45rem 0; }
+.word-day-card .actions { margin-top: 1rem; }
+.word-filter { display: grid; gap: .35rem; min-width: 0; font-weight: 650; }
+.word-filter input, .word-filter select {
+  width: 100%; min-width: 0; min-height: 46px; border-radius: 9px; padding: .65rem .75rem;
+  border: 1px solid var(--rule,#495042); color: var(--text,#f2f3ed);
+  background: var(--inset,#111410); font: inherit; font-weight: 450;
+}
+.word-filters { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.word-entry { display: flex; justify-content: space-between; align-items: center; gap: .7rem; }
+.word-entry small { display: block; line-height: 1.5; margin-top: .2rem; color: var(--muted,#adb3a7); }
+.word-entry strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+.word-entry .meta { flex-shrink: 0; }
+.word-module .word-head { font-size: clamp(2rem,8vw,4rem); letter-spacing: -.05em; margin: .4rem 0 .8rem; }
+.word-flash > .meta { display: block; margin-top: .75rem; }
+.word-back { padding-top: .85rem; animation: word-reveal .2s ease-out; }
+.word-back h3 { margin: 0 0 .3rem; }
+.word-example p { margin: .5rem 0 0; color: var(--muted,#adb3a7); font-size: 1rem; }
+.word-module input:focus-visible, .word-module select:focus-visible { outline: 2px solid var(--accent,#c5fa78); outline-offset: 3px; }
+@keyframes word-reveal { from { opacity: .35; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .word-back { animation: none; } }

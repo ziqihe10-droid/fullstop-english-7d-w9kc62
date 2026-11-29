@@ -1,0 +1,57 @@
+.pat-today, .pat-entry, .pat-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem;
+}
+.pat-today { flex-wrap: wrap; }
+.pat-today h2 { margin: .4rem 0; }
+.pattern-filters { grid-template-columns: 2fr 1fr; align-items: end; }
+.pattern-filters label { color: var(--muted); font-size: .94rem; }
+.pattern-filters .actions { margin-top: .45rem; }
+.pat-select { align-items: stretch; flex-direction: column; gap: .45rem; }
+.pat-select select, .pat-draft {
+  background: var(--inset);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: .5rem;
+  padding: .55rem .7rem;
+}
+.pat-select select { min-height: 44px; }
+.pat-entry small, .pat-entry strong { display: block; }
+.pat-entry span { color: var(--muted); font-size: .87rem; }
+.pat-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr)); }
+.pat-sentence { line-height: 2.8; }
+.pat-chunk {
+  display: inline-block;
+  min-height: 44px;
+  margin: .13rem 0;
+  border-radius: .45rem;
+  border-bottom: 2px solid #7d8b72;
+  background: var(--glass);
+  padding: .3rem .48rem;
+  text-align: left;
+  font: 620 clamp(1.08rem,3vw,1.42rem)/1.55 var(--family);
+  max-width: 100%;
+}
+.pat-chunk[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #15200b; }
+.pat-role, .pat-formula, .pat-reference { padding: .75rem .9rem; background: var(--inset); border-radius: .5rem; }
+.pat-role { color: var(--accent); }
+.pat-prompt { font-size: 1.1rem; }
+.pat-choices { display: grid; gap: .5rem; }
+.pat-option { border: 1px solid #505b48; border-radius: .6rem; padding: .72rem .9rem; min-height: 46px; text-align: left; background: var(--glass); }
+.pat-option:not(:disabled):hover { border-color: var(--accent); }
+.pat-correct { border-color: #8db360; color: var(--accent); }
+.pat-wrong { border-color: #bd897b; color: var(--error); }
+.pat-details { border-top: 1px solid var(--rule); padding: .25rem 0; }
+.pat-details.card { padding: .75rem 1rem; }
+.pat-details summary { cursor: pointer; padding: .55rem .12rem; min-height: 44px; }
+.pat-details p, .pat-reference p { margin: .4rem 0; }
+.pat-draft { display:block; margin-top:.45rem; }
+.pat-reference ul { margin:.45rem 0 .15rem; padding-left:1.5rem; }
+.pat-good { border-color: #8db360; }
+.pat-review { border-color: #bd897b; }
+@media (max-width: 650px) {
+  .pattern-filters { grid-template-columns: minmax(0,1fr); }
+  .pat-entry span { flex: 0 0 auto; }
+}

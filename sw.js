@@ -1,10 +1,12 @@
 /* Bump the version whenever the course or its assets change. */
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
-const version = prefix + "7day-2";
+const version = prefix + "study-20261130-1";
 const page = new URL("index.html", scope).href;
 const resources = [
-  "index.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
+  "index.html", "study.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
+  "academy.js", "academy.css", "words.js", "word-audio.js", "words-ui.js", "words.css",
+  "patterns.js", "patterns-ui.js", "patterns.css", "papers.js", "papers-ui.js", "papers.css", "writing.js", "offline-practice.js", "boot.js",
   "punctuation.webp", "icon-192.png", "icon-512.png",
   ...Array.from({ length: 7 }, (_, index) => "audio/day-" + (index + 1) + ".mp3")
 ].map(path => new URL(path, scope).href);

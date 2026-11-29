@@ -192,5 +192,6 @@
       case 'transcript':transcript=!transcript;if(transcript&&!chosen){hint=true;keepDraft();}renderQuestion();break;
     }
   });
+  window.fullstopStopLegacyAudio=stopSound;
   showHome();
 })();
