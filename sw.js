@@ -1,0 +1,65 @@
+/* Bump the version whenever the course or its assets change. */
+const scope = self.registration.scope;
+const prefix = "fullstop:" + new URL(scope).pathname + ":";
+const version = prefix + "7day-2";
+const page = new URL("index.html", scope).href;
+const resources = [
+  "index.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
+  "punctuation.webp", "icon-192.png", "icon-512.png",
+  ...Array.from({ length: 7 }, (_, index) => "audio/day-" + (index + 1) + ".mp3")
+].map(path => new URL(path, scope).href);
+const included = new Set(resources);
+
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(version);
+    await cache.addAll(resources.map(url => new Request(url, { cache: "reload" })));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name => name.startsWith(prefix) && name !== version)
+      .map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+async function readAudioRange(cached, range) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match || (!match[1] && !match[2])) return cached;
+  const audio = await cached.arrayBuffer();
+  const start = match[1] ? Number(match[1]) : Math.max(0, audio.byteLength - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), audio.byteLength - 1) : audio.byteLength - 1;
+  if (start > end || start >= audio.byteLength) {
+    return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + audio.byteLength } });
+  }
+  return new Response(audio.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Accept-Ranges": "bytes",
+      "Content-Type": "audio/mpeg",
+      "Content-Length": String(end - start + 1),
+      "Content-Range": "bytes " + start + "-" + end + "/" + audio.byteLength
+    }
+  });
+}
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const location = new URL(request.url);
+  location.search = "";
+  location.hash = "";
+  const key = location.href === scope ? page : location.href;
+  if (!included.has(key)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(version);
+    const cached = await cache.match(key);
+    if (!cached) return fetch(request);
+    const range = request.headers.get("Range");
+    return range && location.pathname.endsWith(".mp3") ? readAudioRange(cached, range) : cached;
+  })());
+});
