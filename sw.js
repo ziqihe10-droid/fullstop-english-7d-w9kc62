@@ -1,7 +1,8 @@
 /* Bump the version whenever the course or its assets change. */
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
-const version = prefix + "academy-20261130-voice4";
+const assetVersion = prefix + "academy-20261130-voice4";
+const version = prefix + "academy-20261201-update-notice";
 const page = new URL("index.html", scope).href;
 const resources = [
   "index.html", "study.html", "exam.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
@@ -13,11 +14,19 @@ const resources = [
   ...Array.from({ length: 7 }, (_, index) => "audio/day-" + (index + 1) + ".mp3")
 ].map(path => new URL(path, scope).href);
 const included = new Set(resources);
+// This release changes only these files. Reuse the previous complete asset cache
+// for unchanged audio, vocabulary and exercises, and populate it on fresh installs.
+const changed = new Set(["index.html", "study.html", "exam.html", "academy.css"]
+  .map(path => new URL(path, scope).href));
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(version);
-    await cache.addAll(resources.map(url => new Request(url, { cache: "reload" })));
+    const assets = await caches.open(assetVersion);
+    const cachedUrls = new Set((await assets.keys()).map(request => request.url));
+    const missing = resources.filter(url => !changed.has(url) && !cachedUrls.has(url));
+    if (missing.length) await assets.addAll(missing.map(url => new Request(url, { cache: "reload" })));
+    const shell = await caches.open(version);
+    await shell.addAll(Array.from(changed, url => new Request(url, { cache: "reload" })));
     await self.skipWaiting();
   })());
 });
@@ -25,7 +34,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith(prefix) && name !== version)
+    await Promise.all(names.filter(name => name.startsWith(prefix) && name !== version && name !== assetVersion)
       .map(name => caches.delete(name)));
     await self.clients.claim();
   })());
@@ -60,7 +69,7 @@ self.addEventListener("fetch", event => {
   const key = location.href === scope ? page : location.href;
   if (!included.has(key)) return;
   event.respondWith((async () => {
-    const cache = await caches.open(version);
+    const cache = await caches.open(changed.has(key) ? version : assetVersion);
     const cached = await cache.match(key);
     if (!cached) return fetch(request);
     const range = request.headers.get("Range");
