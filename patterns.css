@@ -55,3 +55,13 @@
   .pattern-filters { grid-template-columns: minmax(0,1fr); }
   .pat-entry span { flex: 0 0 auto; }
 }
+
+.gram-batch summary { display: flex; align-items:center; justify-content:space-between; gap:.7rem; cursor:pointer; }
+.gram-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(4.4rem,1fr)); gap:.45rem; margin-top:.7rem; }
+.gram-numbers .secondary { display:grid; justify-items:center; align-content:center; gap:0; min-height:50px; }
+.gram-chips { display:flex; flex-wrap:wrap; gap:.45rem; }
+.gram-chips button { max-width:100%; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+.gram-chips button:disabled { opacity:.5; }
+.gram-model,.gram-own { padding:.8rem 1rem; background:var(--inset); border-radius:8px; overflow-wrap:anywhere; }
+.gram-own p,.gram-model>p { white-space:pre-wrap; margin-top:.35rem; }
+.academy-content textarea[data-gram-draft] { display:block; width:100%; margin-top:.45rem; background:var(--inset); color:var(--text); border:1px solid #52604a; border-radius:.5rem; padding:.6rem; }

@@ -1,10 +1,12 @@
 /* Bump the version whenever the course or its assets change. */
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
-const version = prefix + "study-20261130-1";
+const version = prefix + "academy-20261130-v3";
 const page = new URL("index.html", scope).href;
 const resources = [
-  "index.html", "study.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
+  "index.html", "study.html", "exam.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
+  "lexicon.js", "voice-index.js", "voice-player.js", "grammar-bank.js", "grammar-ui.js",
+  "cet-resources.js", "hubei-papers.js", "expanded-papers.js",
   "academy.js", "academy.css", "words.js", "word-audio.js", "words-ui.js", "words.css",
   "patterns.js", "patterns-ui.js", "patterns.css", "papers.js", "papers-ui.js", "papers.css", "writing.js", "offline-practice.js", "boot.js",
   "punctuation.webp", "icon-192.png", "icon-512.png",

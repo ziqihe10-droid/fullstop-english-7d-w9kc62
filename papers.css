@@ -44,3 +44,9 @@
   .papers .actions > a,.papers .actions > button { min-height: 2.8rem; }
   .papers .paper-tags { gap: .3rem .65rem; }
 }
+.full-sheet summary{cursor:pointer;font-weight:700;min-height:44px;line-height:1.6}
+.full-sheet[open] summary{margin-bottom:.7rem}
+.full-sheet section{margin:1rem 0}
+.full-answer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:.55rem}
+.full-answer-grid label{display:grid;gap:.2rem;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.full-answer-grid select{width:100%;min-height:44px;background:var(--inset);color:var(--text);border:1px solid var(--rule);border-radius:5px}

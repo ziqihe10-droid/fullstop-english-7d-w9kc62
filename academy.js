@@ -74,7 +74,7 @@
   const brand='<span class="brand-mark" aria-hidden="true"></span><span class="brand-name">句点</span><span class="brand-en">FULL STOP</span>';
   const tabs=[['today','今日'],['words','单词'],['patterns','句型'],['papers','真题']];
   function view({title='',kicker='',back='',body='',wide=false}){
-    const setup=currentName==='setup',navActive=tabs.some(x=>x[0]===currentName)?currentName:'today';
+    const setup=currentName==='setup',navActive=currentName==='grammar'?'patterns':tabs.some(x=>x[0]===currentName)?currentName:'today';
     root.innerHTML='<div class="shell academy-shell"><header class="topbar"><a class="brand" href="#/today" aria-label="句点备考首页">'+brand+'</a>'+
       (setup?(window.FULLSTOP_DESKTOP?'<button class="nav-action" type="button" id="phone-open">手机扫码学习</button>':'<span class="top-private">本机学习</span>'):'<nav class="wide-nav" aria-label="主要模块">'+tabs.map(([k,n])=>link(k,n,'nav-item '+(navActive===k?'selected':''))).join('')+'</nav>'+link('plan','学习计划','nav-action'))+'</header>'+
       '<div class="academy-content '+(wide?'roomy':'')+'">'+
@@ -125,9 +125,22 @@
     const cards=[['words','单词','词义、搭配、拼写与到期复习','Aa'],['patterns','句型','划分主干，自己写出完整句子','S+V'],['papers','真题','按目标查卷，限时作答与订正','01']].map(([k,a,b,c])=>'<a href="#/'+k+'" class="module"><span class="module-icon">'+c+'</span><div><h3>'+a+'</h3><p>'+b+'</p></div></a>').join('');
     view({wide:true,body:'<div class="dash-top enter"><section class="dash-main"><div class="eyebrow">'+esc(label)+'　/　'+(plan.index>=0?phases[plan.index].name:'自主复习')+'</div><h1>今天练什么<em>。</em></h1><p>'+niceDate(today(),true)+'　·　'+(tasks.length?'已完成 '+stepsDone+' / '+tasks.length+' 项':'可自由选择练习')+'</p><div class="actions">'+(next?link(taskDefs[next].href,'开始'+taskDefs[next].label,'primary'):link(tasks.length?'patterns':'plan',tasks.length?'自主练习':'查看学习计划','primary'))+'</div></section><aside class="dash-count"><span>'+status+'</span><strong>'+Math.max(0,plan.remaining)+'<small> 天</small></strong>'+link('plan','查看三阶段安排','text-link')+'</aside></div><div class="dash-lower"><section><div class="section-head"><h2>今天的任务</h2></div><div class="task-list">'+(items||'<p class="card">计划内的学习日已结束。可自由练习，也可以设置下次考试。</p>')+'</div></section><section><div class="section-head"><h2>自主练习</h2></div><div class="module-list">'+cards+'</div></section></div><div class="extra-links">'+link('writing','作文练习','text-link')+link('basics','听力、阅读与七天基础课','text-link')+(window.FULLSTOP_DESKTOP?'<button class="text-link" type="button" id="phone-open">手机扫码学习</button>':'')+'</div>'});
   }
+  let installPrompt;
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+  document.addEventListener('click',async event=>{
+    if(!event.target.closest('[data-install-course]'))return;
+    const help=document.querySelector('[data-install-help]');
+    if(!installPrompt){if(help)help.hidden=false;return;}
+    const prompt=installPrompt;installPrompt=null;
+    try{await prompt.prompt();await prompt.userChoice;}catch{if(help)help.hidden=false;}
+  });
+  function homeEntry(){
+    if(window.FULLSTOP_DESKTOP||window.matchMedia('(display-mode: standalone)').matches)return '';
+    return '<section class="card stack"><h2>放到手机桌面</h2><div><button class="secondary" type="button" data-install-course>添加桌面入口</button></div><p class="meta" data-install-help hidden>用手机浏览器打开本页，在浏览器菜单里找“添加到主屏幕”“添加到桌面”或“安装应用”。如果在微信里，请先点右上角菜单，选择用浏览器打开。</p></section>';
+  }
   function planPage(){
     const g=state.goal,plan=schedule(g),tasks=tasksFor(g),history=Object.entries(state.days).filter(([k])=>k.startsWith(g.track+'/')).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,7);
-    view({title:'学习计划',kicker:tracks[g.track].label,back:'today',body:'<div class="split"><article class="card stack"><div class="section-head"><h2>'+niceDate(g.exam,true)+' 考试</h2></div><p class="meta">'+(plan.remaining>0?'距离考试还有 '+plan.remaining+' 天':plan.remaining===0?'今天考试':'本次考试日期已过')+'。按日历天分配，考试当天单独留出。</p>'+phaseList(plan)+'<div>'+action('change','调整目标或日期','secondary')+'</div></article><aside class="stack"><div class="card stack"><h2>最近学习</h2>'+(history.length?history.map(([date,record])=>'<p><strong>'+niceDate(date.split('/')[1])+'</strong>　'+Object.keys(record).filter(k=>taskDefs[k]).map(k=>taskDefs[k].label).join('、')+'</p>').join(''):'<p class="meta">完成今日练习后，会在这里留下记录。</p>')+'</div><div class="card stack"><h2>本机存档</h2><p class="meta">进度保存在当前设备和浏览器。换手机或电脑时，可以手动带走学习记录。原卷附件保存在导入它的设备。</p><div class="actions">'+action('backup','导出进度')+'<label class="secondary file-pick">导入进度<input id="restore-progress" type="file" accept=".json,application/json"></label></div><p id="backup-status" role="status"></p></div></aside></div>'});
+    view({title:'学习计划',kicker:tracks[g.track].label,back:'today',body:'<div class="split"><article class="card stack"><div class="section-head"><h2>'+niceDate(g.exam,true)+' 考试</h2></div><p class="meta">'+(plan.remaining>0?'距离考试还有 '+plan.remaining+' 天':plan.remaining===0?'今天考试':'本次考试日期已过')+'。按日历天分配，考试当天单独留出。</p>'+phaseList(plan)+'<div>'+action('change','调整目标或日期','secondary')+'</div></article><aside class="stack"><div class="card stack"><h2>最近学习</h2>'+(history.length?history.map(([date,record])=>'<p><strong>'+niceDate(date.split('/')[1])+'</strong>　'+Object.keys(record).filter(k=>taskDefs[k]).map(k=>taskDefs[k].label).join('、')+'</p>').join(''):'<p class="meta">完成今日练习后，会在这里留下记录。</p>')+'</div><div class="card stack"><h2>本机存档</h2><p class="meta">进度保存在当前设备和浏览器。换手机或电脑时，可以手动带走学习记录。原卷附件保存在导入它的设备。</p><div class="actions">'+action('backup','导出进度')+'<label class="secondary file-pick">导入进度<input id="restore-progress" type="file" accept=".json,application/json"></label></div><p id="backup-status" role="status"></p></div>'+homeEntry()+'</aside></div>'});
   }
   function exportData(){
     let classicData=null;try{classicData=localStorage.getItem('fullstop-campus-v1');}catch{}
@@ -191,7 +204,7 @@
     if(e.target.id==='exam-date'){draft.exam=validDate(e.target.value)&&e.target.value>=today()?e.target.value:'';if(draft.exam)draft.month=draft.exam.slice(0,7);onboarding();}
     if(e.target.id==='restore-progress')importData(e.target.files[0]);
   });
-  window.Study={state,save,today,complete,register:(name,fn)=>routes.set(name,fn),esc,go,link,view,linkSources,tracks,schedule,plus,
+  window.Study={state,save,today,complete,register:(name,fn)=>routes.set(name,fn),esc,go,link,view,linkSources,tracks,schedule,tasksFor,plus,
     boot(){window.addEventListener('hashchange',render);const newDay=()=>{if(!document.hidden&&today()!==renderDay)render();};document.addEventListener('visibilitychange',newDay);setInterval(newDay,30000);
       window.addEventListener('storage',e=>{if(e.key!==key||!e.newValue)return;try{const n=JSON.parse(e.newValue);if(n.version===2&&validGoal(n.goal)){Object.assign(state,n);if(currentName==='today'||currentName==='plan')render();}}catch{}});
       render();}};

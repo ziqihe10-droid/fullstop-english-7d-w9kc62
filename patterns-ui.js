@@ -85,7 +85,7 @@
     }).join('');
     S.view({title:'句型训练',kicker:'语法 · 拆句 · 写译',wide:true,body:'<div class="stack"><section class="card pat-today"><div><p class="eyebrow">今日句型</p><h2>'+esc(todayLesson.title)+'</h2><p class="meta">'+
       Object.keys(p.history).length+' / '+lessons.length+' 个结构已完成</p></div><div class="actions">'+S.link('patterns/today',selected.done?'回看今日训练':'进入今日训练','primary')+S.link('patterns/mistakes','错题重练 · '+Object.keys(p.errors).length)+'</div></section>'+
-      filters+(grouped || '<p class="card">这个组合还没有句型。'+S.link('patterns','查看全部','text-link')+'</p>')+S.linkSources(window.PATTERN_SOURCES)+'</div>'});
+      (window.GrammarDrills?.entry() || '')+filters+(grouped || '<p class="card">这个组合还没有句型。'+S.link('patterns','查看全部','text-link')+'</p>')+S.linkSources(window.PATTERN_SOURCES)+'</div>'});
   }
   function explanation(item) {
     return '<article class="card stack"><h2>先拆这句话</h2><p class="meta">点一段英文，看看它在句中起什么作用。</p><div class="pat-sentence" lang="en">'+item.parts.map((part,i)=>
@@ -136,7 +136,7 @@
       body=explanation(item)+'<div class="actions">'+button('start','开始练习 · 3 题 + 1 句','primary')+'</div>';
     }
     const todayLabel=current.id==='today'?'今日句型 · ':'';
-    S.view({title:item.title,kicker:todayLabel+levels[item.level]+' / '+item.group,back:'patterns',body:'<div class="stack">'+body+'</div>'});
+    S.view({title:item.title,kicker:todayLabel+levels[item.level]+' / '+item.group,back:'patterns',body:'<div class="stack">'+body+(window.GrammarDrills?.related(item.id) || '')+'</div>'});
   }
   function currentReview(p) {
     const id=current.query.get('item'), index=current.query.get('n');

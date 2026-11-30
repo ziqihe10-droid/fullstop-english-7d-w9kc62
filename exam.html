@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10120f">
+  <meta name="color-scheme" content="dark">
+  <meta name="application-name" content="句点英语">
+  <meta name="description" content="句点英语备考。按考试日期安排单词、句型、真题和作文，每日任务与进度保存在本机。">
+  <title>句点英语 · 我的备考计划</title>
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./academy.css">
+  <link rel="stylesheet" href="./words.css">
+  <link rel="stylesheet" href="./patterns.css">
+  <link rel="stylesheet" href="./papers.css">
+  <script src="./course.js" defer></script>
+  <script src="./exam.js" defer></script>
+  <script src="./app.js" defer></script>
+  <script src="./words.js" defer></script>
+  <script src="./lexicon.js" defer></script>
+  <script src="./word-audio.js" defer></script>
+  <script src="./voice-index.js" defer></script>
+  <script src="./voice-player.js" defer></script>
+  <script src="./patterns.js" defer></script>
+  <script src="./grammar-bank.js" defer></script>
+  <script src="./papers.js" defer></script>
+  <script src="./cet-resources.js" defer></script>
+  <script src="./hubei-papers.js" defer></script>
+  <script src="./expanded-papers.js" defer></script>
+  <script src="./academy.js" defer></script>
+  <script src="./words-ui.js" defer></script>
+  <script src="./patterns-ui.js" defer></script>
+  <script src="./grammar-ui.js" defer></script>
+  <script src="./papers-ui.js" defer></script>
+  <script src="./writing.js" defer></script>
+  <script src="./offline-practice.js" defer></script>
+  <script src="./boot.js" defer></script>
+</head>
+<body>
+  <main id="academy"></main>
+  <div id="classic-shell" hidden><a class="secondary classic-return" href="#/today">回备考首页</a><main id="app"></main></div>
+  <script>
+    if (/^https?:$/.test(location.protocol) && window.isSecureContext && "serviceWorker" in navigator) {
+      const updatingVisit = Boolean(navigator.serviceWorker.controller);
+      let refreshed = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (updatingVisit && !refreshed) { refreshed = true; location.reload(); }
+      });
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      });
+    }
+  </script>
+  <noscript><p>请用手机自带浏览器打开，开启 JavaScript 后即可进入课程。</p></noscript>
+</body>
+</html>

@@ -20,12 +20,20 @@
   <script src="./exam.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./words.js" defer></script>
+  <script src="./lexicon.js" defer></script>
   <script src="./word-audio.js" defer></script>
+  <script src="./voice-index.js" defer></script>
+  <script src="./voice-player.js" defer></script>
   <script src="./patterns.js" defer></script>
+  <script src="./grammar-bank.js" defer></script>
   <script src="./papers.js" defer></script>
+  <script src="./cet-resources.js" defer></script>
+  <script src="./hubei-papers.js" defer></script>
+  <script src="./expanded-papers.js" defer></script>
   <script src="./academy.js" defer></script>
   <script src="./words-ui.js" defer></script>
   <script src="./patterns-ui.js" defer></script>
+  <script src="./grammar-ui.js" defer></script>
   <script src="./papers-ui.js" defer></script>
   <script src="./writing.js" defer></script>
   <script src="./offline-practice.js" defer></script>
@@ -36,6 +44,11 @@
   <div id="classic-shell" hidden><a class="secondary classic-return" href="#/today">回备考首页</a><main id="app"></main></div>
   <script>
     if (/^https?:$/.test(location.protocol) && window.isSecureContext && "serviceWorker" in navigator) {
+      const updatingVisit = Boolean(navigator.serviceWorker.controller);
+      let refreshed = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (updatingVisit && !refreshed) { refreshed = true; location.reload(); }
+      });
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("./sw.js").catch(function () {});
       });

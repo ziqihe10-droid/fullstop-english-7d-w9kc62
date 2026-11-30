@@ -3,9 +3,9 @@
   const S = window.Study;
   const papers = window.PAPER_LIBRARY;
   const tracks = {cet4:'大学英语四级', cet6:'大学英语六级', hubei:'湖北普通专升本'};
-  const types = {past:'往年真题', sample:'样题', guide:'考试要求'};
+  const types = {past:'往年整卷', extract:'历年节选', recall:'回忆整理', sample:'样题', guide:'考试要求'};
   const esc = value => S.esc(String(value ?? ''));
-  let filters = {track:'', type:''};
+  let filters = {track:'', type:'', period:''};
   let active = '';
   let tickId = 0;
   let dbPromise;
@@ -20,8 +20,8 @@
     const records = memory().records;
     const r=records[paper.id] ||= {tasks:{}, answers:{}, notes:'', mistake:'', graded:false, total:0, since:0, dates:[]};
     if(r.finished && r.finished!==S.today()) {
-      (r.history ||= []).push({date:r.finished,answers:{...r.answers},notes:r.notes,mistake:r.mistake,total:r.total});
-      Object.assign(r,{tasks:{},answers:{},notes:'',mistake:'',graded:false,total:0,since:0,finished:''});
+      (r.history ||= []).push({date:r.finished,answers:{...r.answers},fullAnswers:{...r.fullAnswers},notes:r.notes,mistake:r.mistake,total:r.total});
+      Object.assign(r,{tasks:{},answers:{},fullAnswers:{},fullGraded:false,notes:'',mistake:'',graded:false,total:0,since:0,finished:''});
       S.save();
     }
     return r;
@@ -33,12 +33,13 @@
     const key = tracks[track] ? track : 'cet4';
     let paper = papers.find(p => p.id === m.daily.ids[key]);
     if (!paper) {
-      const pool = papers.filter(p => p.type === 'past' && p.track === key);
-      // Prefer an unused paper with a local answer card, then the least recently practised.
+      const pool = papers.filter(p => p.track===key && (p.type==='past' || (key==='hubei'&&p.type==='recall')));
+      // Rotate by last practice. For Hubei, use the recent provincial formats before older college papers.
       pool.sort((a,b) => {
         const ad = m.records[a.id]?.dates?.slice(-1)[0] || '';
         const bd = m.records[b.id]?.dates?.slice(-1)[0] || '';
-        return ad.localeCompare(bd) || Number(Boolean(b.checks)) - Number(Boolean(a.checks));
+        return ad.localeCompare(bd) || (key==='hubei'?parseInt(b.session)-parseInt(a.session):0)
+          || Number(Boolean(b.checks)) - Number(Boolean(a.checks));
       });
       paper = pool[0];
       if (paper) { m.daily.ids[key] = paper.id; S.save(); }
@@ -66,8 +67,11 @@
       Object.entries(options).map(([id,name])=>'<option value="'+id+'"'+(filters[kind]===id?' selected':'')+'>'+name+'</option>').join('')+'</select></label>';
   }
   function list() {
-    const selected = papers.filter(p=>(!filters.track || filters.track===p.track)&&(!filters.type || filters.type===p.type));
-    return '<p class="meta" aria-live="polite">'+selected.length+' 份资料</p>'+
+    const selected = papers.filter(p=>(!filters.track || filters.track===p.track)&&(!filters.type || filters.type===p.type)
+      &&(filters.track!=='hubei'||!filters.period||((Number(p.session.match(/\d{4}/)?.[0])>=2020)?'provincial':'college')===filters.period));
+    const totals=Object.entries(tracks).map(([key,name])=>name.replace('大学英语','').replace('湖北普通','湖北')+' '+papers.filter(p=>p.track===key&&p.type==='past').length+' 套').join(' · ');
+    return (filters.track==='hubei'?'<div>'+filtersFor('湖北考试时期','period',{provincial:'2020 年起 · 省统考',college:'2019 年及以前 · 院校校考'})+'<p class="meta">备考时先看自己的报考年度。2026 年湖北普通专升本英语没有选择题和判断题，旧卷可用来积累词汇、练阅读和改写。</p></div>':'')+
+      '<p class="meta">'+esc(totals)+'</p><p class="meta" aria-live="polite">当前筛选 '+selected.filter(p=>p.type==='past').length+' 套整卷，另有 '+selected.filter(p=>p.type!=='past').length+' 份资料</p>'+
       (selected.length?'<div class="catalog">'+selected.map(p=>{
         const practiced=memory().records[p.id]?.dates?.length;
         return '<a class="entry paper-entry" href="#/papers/'+p.id+'"><span><small>'+esc(p.session)+' · '+esc(types[p.type])+'</small><strong>'+
@@ -78,7 +82,7 @@
     active = '';
     const today = todayPaper();
     S.view({title:'真题练习室',kicker:'考试练习',back:'today',body:
-      '<div class="stack papers">'+(today?'<section class="card"><p class="eyebrow">今日选卷</p><h2>'+esc(today.title)+'</h2><p class="meta">'+esc(today.session)+' · '+esc(today.skills.join(' / '))+' · 建议 '+today.minutes+' 分钟</p>'+
+      '<div class="stack papers">'+(today?'<section class="card"><p class="eyebrow">今日选卷 · '+esc(types[today.type])+'</p><h2>'+esc(today.title)+'</h2><p class="meta">'+esc(today.session)+' · '+esc(today.skills.join(' / '))+' · 建议 '+today.minutes+' 分钟</p>'+
         S.link('papers/today',book(today).dates.includes(S.today())?'查看今日练习':'开始今日练习','primary')+'</section>':'')+
       '<section class="stack"><div class="grid2">'+filtersFor('考试','track',tracks)+filtersFor('资料类型','type',types)+'</div>'+
       '<div data-paper-list>'+list()+'</div></section>'+offlinePractice()+'</div>'});
@@ -108,19 +112,46 @@
     btn.textContent=rec.since?'暂停计时':rec.total?'继续计时':'开始计时';
     if(rec.since) tickId=setInterval(()=>{if(label.isConnected) label.textContent=duration(rec); else stopClock();},500);
   }
+  function matchesKey(q,value) {
+    const norm=s=>String(s??'').trim().toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ');
+    return [q.answer,...(q.accepted||[])].some(a=>norm(a)===norm(value));
+  }
   function marked(p,rec) {
-    const count = p.checks.filter(q=>rec.answers[q.number]===q.answer).length;
+    const count = p.checks.filter(q=>matchesKey(q,rec.answers[q.number])).length;
     return '<h3>答对 '+count+' / '+p.checks.length+' 题</h3>'+
-      p.checks.map(q=>'<p class="paper-explain"><strong>第 '+q.number+' 题 · '+(rec.answers[q.number]===q.answer?'答对了':'你选 '+esc(rec.answers[q.number])+'，参考 '+q.answer)+'</strong>'+esc(q.why)+'</p>').join('');
+      p.checks.map(q=>'<p class="paper-explain"><strong>第 '+q.number+' 题 · '+(matchesKey(q,rec.answers[q.number])?'答对了':(q.kind==='text'?'你填 ':'你选 ')+esc(rec.answers[q.number])+'，参考 '+esc(q.answer))+'</strong>'+esc(q.why)+'</p>').join('');
   }
   function checkCard(p,rec) {
     if (!p.checks?.length) return '';
-    return '<section class="card stack"><div><h2>按原卷题号作答</h2><p class="meta">在原卷阅读题干与选项，回来选字母。只批改以下 '+p.checks.length+' 题。</p></div>'+
-      p.checks.map(q=>'<fieldset class="paper-q"><legend>第 '+q.number+' 题</legend><div class="paper-choices">'+
-        ['A','B','C','D'].map(opt=>'<label><input type="radio" name="paper-q-'+q.number+'" data-paper-q="'+q.number+'" value="'+opt+'"'+
+    return '<section class="card stack"><div><h2>按原卷题号作答</h2><p class="meta">在原卷阅读题干，回到这里作答。只批改以下 '+p.checks.length+' 题。</p></div>'+
+      p.checks.map(q=>q.kind==='text'?'<label class="field">第 '+q.number+' 题<input type="text" lang="en" maxlength="140" autocapitalize="none" autocomplete="off" spellcheck="false" data-paper-q="'+q.number+'" value="'+esc(rec.answers[q.number]||'')+'" placeholder="填写英文答案"></label>':'<fieldset class="paper-q"><legend>第 '+q.number+' 题</legend><div class="paper-choices">'+
+        (q.choices||p.choices||['A','B','C','D']).map(opt=>'<label><input type="radio" name="paper-q-'+q.number+'" data-paper-q="'+q.number+'" value="'+opt+'"'+
           (rec.answers[q.number]===opt?' checked':'')+'><span>'+opt+'</span></label>').join('')+'</div></fieldset>').join('')+
       button('grade','核对这 '+p.checks.length+' 题')+
       '<div data-paper-feedback aria-live="polite" tabindex="-1">'+(rec.graded?marked(p,rec):'')+'</div></section>';
+  }
+  function fullScore(p,r) {
+    const answers=r.fullAnswers||{}, nums=Object.keys(answers).map(Number).filter(n=>answers[n]&&p.fullKey[n-1]&&p.fullKey[n-1]!=='-');
+    const missed=nums.filter(n=>answers[n]!==p.fullKey[n-1]);
+    return nums.length?'已核对 '+nums.length+' 题，答对 '+(nums.length-missed.length)+' 题。'+
+      (missed.length?' 订正 '+missed.map(n=>'第 '+n+' 题 '+answers[n]+' → '+p.fullKey[n-1]).join('，')+'。':''):'先选择至少一道题的答案。';
+  }
+  function fullSheet(p,r) {
+    if (!p.fullKey) return '';
+    const spans=[[1,25,'听力理解'],[26,35,'选词填空'],[36,45,'段落匹配'],[46,55,'仔细阅读']];
+    const sections=spans.map(([first,last,name])=>{
+      const questions=[];
+      for (let n=first;n<=last;n++) {
+        if (p.fullKey[n-1]==='-')continue;
+        const letters = first===26?p.bankLetters:first===36?p.matchLetters:'ABCD';
+        questions.push('<label>'+n+'<select data-full-answer="'+n+'" aria-label="第 '+n+' 题答案"><option value="">待答</option>'+
+          Array.from(letters,l=>'<option'+(r.fullAnswers?.[n]===l?' selected':'')+'>'+l+'</option>').join('')+'</select></label>');
+      }
+      return questions.length?'<section><h3>'+name+'</h3><div class="full-answer-grid">'+questions.join('')+'</div></section>':'';
+    });
+    return '<details class="card full-sheet"><summary>整卷客观题答题卡 · '+p.fullKey.replace(/-/g,'').length+' 题</summary><p class="meta">请用下面的南京大学自测页对照题号。同一场考试在其他网站可能有不同编排。答案随选随存，可以分段核对。写作和翻译请对照配套解析自评。</p>'+
+      '<div class="actions">'+external(p.companionPdf,'打开对应题本 PDF','primary')+external(p.fullSource,'试题网页版')+external(p.companionKey,'打开对应解析')+'</div>'+sections.join('')+
+      button('grade-full','核对已答题目')+'<p class="paper-status" role="status" data-full-score>'+(r.fullGraded?esc(fullScore(p,r)):'')+'</p></details>';
   }
   function attachmentSection() {
     return '<details class="card paper-import"><summary>用我自己的试卷或听力</summary><p class="meta">选取已有文件可保存在本机；离线也能使用。外部学校网址需要联网。</p>'+
@@ -133,6 +164,7 @@
     return '<details class="card paper-import"><summary>以前的练习记录（'+r.history.length+'）</summary>'+
       r.history.slice().reverse().map(attempt=>'<div class="paper-explain"><strong>'+esc(attempt.date)+' · '+duration(attempt)+'</strong>'+
         esc(Object.entries(attempt.answers).map(([n,a])=>n+'. '+a).join('　'))+
+        (attempt.fullAnswers&&Object.keys(attempt.fullAnswers).length?'<p>整卷作答　'+esc(Object.entries(attempt.fullAnswers).map(([n,a])=>n+'. '+a).join('　'))+'</p>':'')+
         (attempt.notes?'<p>'+esc(attempt.notes)+'</p>':'')+(attempt.mistake?'<p>'+esc(attempt.mistake)+'</p>':'')+'</div>').join('')+'</details>';
   }
   function detail(p) {
@@ -146,7 +178,8 @@
     const body='<div class="stack papers" data-paper-current="'+p.id+'"><nav class="paper-nav" aria-label="练习页定位">'+button('goto-source','查看原卷')+button('goto-answers','作答与笔记')+'</nav>'+
       '<div class="paper-workbench"><aside class="stack paper-left" aria-label="原卷与资料" tabindex="-1" data-paper-anchor="source"><section class="card stack"><div class="paper-tags">'+tagged(p.session)+tagged(types[p.type])+tagged(p.skills.join(' / '))+'</div>'+
       '<p>'+esc(p.note)+'</p><div class="actions">'+(pdfUrl?button('open-reader','在本页看 PDF','primary'):'')+external(p.url,pdfUrl?'在新窗口打开原卷':'打开原站试题',pdfUrl?'secondary':'primary')+
-      external(p.answerUrl,p.answerUrl===p.url?'原站核对答案':'查看配套解析')+external(p.audioUrl,audioZip?'下载听力 ZIP':'播放配套录音')+'</div>'+
+      external(p.answerUrl,p.answerUrl===p.url?'原站核对答案':'查看配套解析')+external(p.audioUrl,audioZip?'下载听力 ZIP':'播放配套录音')+
+      (p.fullSource&&p.fullSource!==p.url?external(p.fullSource,'整卷在线自测'):'')+(p.companionPdf&&p.companionPdf!==p.url?external(p.companionPdf,'南京大学版题本 PDF'):'')+'</div>'+
       '<p class="meta">'+external(p.sourceUrl||p.url,p.source,'paper-source')+' · '+esc(p.format)+'</p>'+
       '<p class="meta">'+(p.answerUrl?'配套答案可查':p.checks?'本站提供部分逐题解析':'未附配套答案')+' · '+(p.audioUrl?(audioZip?'附听力压缩包':'附配套音频'):p.type==='guide'?'无需音频':'此条未单列听力音频')+'</p>'+
       (p.brief?'<details class="paper-import"><summary>查看离线导读</summary><ul>'+p.brief.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul></details>':'')+
@@ -155,7 +188,7 @@
       '<div class="stack paper-right" tabindex="-1" data-paper-anchor="answers"><section class="card stack"><div class="split"><div><h2>本次练习</h2><p class="meta">建议 '+p.minutes+' 分钟 · 可中途暂停</p></div><span class="paper-clock" data-paper-clock>'+duration(r)+'</span></div>'+
       '<div class="actions">'+button('timer',r.since?'暂停计时':r.total?'继续计时':'开始计时')+'</div>'+
       '<div class="paper-tasks">'+p.tasks.map((t,i)=>'<label><input type="checkbox" data-paper-step="'+i+'"'+(r.tasks[i]?' checked':'')+'><span>'+esc(t)+'</span></label>').join('')+'</div></section>'+
-      checkCard(p,r)+'<section class="card stack"><h2>我的作答与复盘</h2>'+
+      checkCard(p,r)+fullSheet(p,r)+'<section class="card stack"><h2>我的作答与复盘</h2>'+
       '<label class="field">答案草稿<textarea rows="3" data-paper-note="notes" placeholder="写题号和答案，或者写下你的译句">'+esc(r.notes)+'</textarea></label>'+
       '<label class="field">这次想记住什么<textarea rows="2" data-paper-note="mistake" placeholder="例如：我看漏了表示转折的 but">'+esc(r.mistake)+'</textarea></label>'+
       '<small class="meta">输入时自动保存在当前设备。</small></section>'+archiveView(r)+
@@ -251,14 +284,23 @@
     const key=event.target.dataset.paperNote;
     const p=current();
     if(p && (key==='notes'||key==='mistake')){book(p)[key]=event.target.value;S.save();}
+    if(p && event.target.matches('input[type="text"][data-paper-q]')){
+      const r=book(p);r.answers[event.target.dataset.paperQ]=event.target.value;r.graded=false;S.save();
+      const out=document.querySelector('[data-paper-feedback]');if(out)out.textContent='';
+    }
   });
   document.addEventListener('change',event=>{
     const el=event.target, f=el.dataset.paperFilter;
-    if(f==='track'||f==='type'){filters[f]=el.value; const listEl=document.querySelector('[data-paper-list]');if(listEl)listEl.innerHTML=list();return;}
+    if(['track','type','period'].includes(f)){filters[f]=el.value; const listEl=document.querySelector('[data-paper-list]');if(listEl)listEl.innerHTML=list();return;}
     const p=current(); if(!p)return;
     const r=book(p);
     if(el.dataset.paperStep!==undefined){r.tasks[el.dataset.paperStep]=el.checked;S.save();}
     if(el.dataset.paperQ){r.answers[el.dataset.paperQ]=el.value;r.graded=false;S.save();const out=document.querySelector('[data-paper-feedback]');if(out)out.textContent='';}
+    if(el.dataset.fullAnswer) {
+      const answers=r.fullAnswers ||= {};
+      if(el.value)answers[el.dataset.fullAnswer]=el.value;else delete answers[el.dataset.fullAnswer];
+      r.fullGraded=false;S.save();const feedback=document.querySelector('[data-full-score]');if(feedback)feedback.textContent='';
+    }
     if(el.dataset.paperUpload)importFile(el,p);
   });
   document.addEventListener('click',event=>{
@@ -267,6 +309,7 @@
     if(p && removal){removeFile(p,removal.dataset.paperRemove);return;}
     if(!el||!p)return;
     const r=book(p), act=el.dataset.paperAction;
+    if(act==='grade-full'){r.fullGraded=true;S.save();document.querySelector('[data-full-score]').textContent=fullScore(p,r);return;}
     if(act==='goto-source'||act==='goto-answers') {
       const section=document.querySelector('[data-paper-anchor="'+(act==='goto-source'?'source':'answers')+'"]');
       section?.focus({preventScroll:true});section?.scrollIntoView({block:'start'});return;
@@ -279,8 +322,8 @@
     }
     if(act==='timer'){if(r.since)pause(r);else r.since=Date.now(); S.save();syncClock(r);return;}
     if(act==='grade'){
-      const missing=p.checks.find(q=>!r.answers[q.number]);
-      if(missing){const box=document.querySelector('[data-paper-feedback]');box.textContent='第 '+missing.number+' 题还没选答案。';document.querySelector('[data-paper-q="'+missing.number+'"]')?.focus();return;}
+      const missing=p.checks.find(q=>!String(r.answers[q.number]||'').trim());
+      if(missing){const box=document.querySelector('[data-paper-feedback]');box.textContent='第 '+missing.number+' 题还没作答。';document.querySelector('[data-paper-q="'+missing.number+'"]')?.focus();return;}
       r.graded=true;S.save();const result=document.querySelector('[data-paper-feedback]');result.innerHTML=marked(p,r);result.focus();return;
     }
     if(act==='done'){
@@ -289,7 +332,7 @@
       if(p.checks?.length&&!r.graded){notice('请先完成并核对本页的答题卡。');return;}
       if(!p.checks?.length && !(r.notes.trim()||r.mistake.trim())){notice('写下一条答案或收获，就能保存这次练习。');return;}
       pause(r);r.finished=S.today();r.dates.push(r.finished);S.save();
-      if(p.type==='past'&&todayPaper()?.id===p.id)S.complete('papers');
+      if(todayPaper()?.id===p.id)S.complete('papers');
       el.textContent='今日已记录';syncClock(r);notice('已记录今天的练习，答案和复盘都保存在本机。');
     }
   });

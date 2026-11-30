@@ -234,7 +234,7 @@
   {
     "title": "全国大学英语四、六级考试大纲（2016 年修订版）",
     "url": "https://cet.neea.edu.cn/res/Home/1704/55b02330ac17274664f06d9d3db8249d.pdf",
-    "note": "教育部教育考试院网站提供的大纲含四、六级词表。这里精选生活与议题用词，按学习顺序编为基础、四级巩固、六级拓展。完整范围请查大纲词表。"
+    "note": "教育部教育考试院公布。印刷页 15 说明词目与星号，印刷页 16–144 列出词目与词族。对应 PDF 阅读器页码为 20、21–149。"
   },
   {
     "title": "2026 年湖北普通专升本《大学英语》考试要求",
@@ -249,12 +249,12 @@
   {
     "title": "Cambridge Dictionary · English Profile 等级说明",
     "url": "https://dictionary.cambridge.org/help.htm",
-    "note": "English Profile 可以按词义和短语标示学习等级。每张卡集中训练例句中的一个用法，三个学习阶段由本课编排。"
+    "note": "English Profile 可以按词义和短语标示学习等级。200 张双语精讲卡各自集中训练一个用法，学习顺序由本课程编排。"
   },
   {
     "title": "Cambridge Dictionary · lend 与 borrow 的方向",
     "url": "https://dictionary.cambridge.org/us/grammar/british-grammar/word-choice-lend-and-borrow",
-    "note": "用于核对借入、借出的用法。本站中文释义、例句与译文均为教学编写。"
+    "note": "用于核对借入和借出的用法。200 张精讲卡的词义说明、例句与译文由本课程编写，扩展卡的词典来源见 ECDICT 条目。"
   }
 ];
 })();

@@ -3,9 +3,21 @@
   const S = window.Study;
   const library = window.WORD_LIBRARY;
   const byId = new Map(library.map(card => [card.id, card]));
-  const bands = {base: '基础', cet4: '四级巩固', cet6: '六级拓展'};
+  const pools={
+    cet4:library.filter(w=>w.examBand==='c4'),
+    cet6:library.filter(w=>w.examBand),
+    added:library.filter(w=>w.examBand==='c6'),
+    hubei:library.filter(w=>w.hubei),
+    rich:library.filter(w=>w.enriched)
+  };
+  const scopes={cet4:'四级',cet6:'六级累计',added:'六级新增',hubei:'湖北通用基础',rich:'双语精讲'};
+  const labelFor=card=>card.examBand==='c6'?'六级新增':card.examBand==='c4'?'四六级共用':'补充词';
+  const trackNow=()=>S.state.goal?.track||'cet4';
+  const cardRoute=id=>'words/w/'+encodeURIComponent(id);
+  const nameOf=w=>w.display||w.word;
+  const pageSize=24;
   const intervals = [1, 3, 7, 14, 30];
-  const filters = { search: '', level: '', topic: '', saved: false, limit: 20 };
+  const filters = {search:'',level:'',topic:'',scope:'all',page:1,lastTrack:''};
   const esc = value => S.esc(String(value == null ? '' : value));
   let path = '';
   let voice = null;
@@ -28,27 +40,24 @@
     const step = correct ? Math.min((previous?.step || 0) + 1, intervals.length) : 0;
     memoryState.progress[card.id] = { step, last: today, due: afterDays(today, step ? intervals[step-1] : 1) };
   }
-  function newBatch() {
+  function newBatch(excluded = new Set()) {
     const m = memory(), date = S.today();
-    const topics = [...new Set(library.map(card => card.topic))];
-    const track = S.state.goal?.track;
-    const newBands = track === 'cet6' ? ['cet4','cet6','base','cet6','cet4','cet6']
-      : track === 'hubei' ? ['base','base','cet4','base','base','cet4'] : ['base','cet4','base','cet4','base','cet4'];
-    const due = library.filter(card => m.progress[card.id]?.due <= date).sort((a,b) =>
+    const track=trackNow(), pool=(pools[track]||library).filter(card=>!excluded.has(card.id) && (!excluded.size || m.progress[card.id]?.last!==date));
+    const due = pool.filter(card => m.progress[card.id]?.due <= date).sort((a,b) =>
       m.progress[a.id].due.localeCompare(m.progress[b.id].due) || m.progress[a.id].step - m.progress[b.id].step);
     const ids = due.slice(0,6).map(card => card.id);
-    const seen = Object.keys(m.progress).length;
     for (let n = ids.length; n < 6; n++) {
-      const fresh = library.filter(card => !m.progress[card.id] && !ids.includes(card.id));
-      const topic = topics[(seen+n)%topics.length];
-      const level = newBands[n];
-      const pick = fresh.find(card => card.topic === topic && card.level === level)
-        || fresh.find(card => card.level === level) || fresh[0]
-        || library.filter(card => !ids.includes(card.id)).sort((a,b) =>
-          m.progress[a.id].due.localeCompare(m.progress[b.id].due))[0];
-      if (pick) ids.push(pick.id);
+      const fresh = pool.filter(card => !m.progress[card.id] && !ids.includes(card.id));
+      const enhanced=n%3===0, addition=track==='cet6' && n%3!==1;
+      const pick = fresh.find(card => card.enriched===enhanced &&
+        (track!=='cet6'||(card.examBand==='c6')===addition))
+        || fresh.find(card=>card.enriched===enhanced) || fresh[0]
+        || pool.filter(card => !ids.includes(card.id)).sort((a,b) =>
+          (m.progress[a.id]?.due||'').localeCompare(m.progress[b.id]?.due||''))[0];
+      if (!pick) break;
+      ids.push(pick.id);
     }
-    return { date, ids, index: 0, phase: 'front', draft: '', grade: null, score: 0, done: false };
+    return { date, ids, index: 0, phase: 'front', draft: '', grade: null, score: 0, missed:[], done: false };
   }
   function daily() {
     const m=memory(), track=S.state.goal?.track||'cet4';
@@ -63,6 +72,8 @@
     if (m.daily?.date !== S.today() || !Array.isArray(m.daily.ids)) {m.daily={...newBatch(),track};S.save();}
     return m.daily;
   }
+  function groups(day) {return [day,...(day.extras||[])];}
+  function activeGroup(day) {return day.extras?.at(-1)||day;}
   function solo(id) {
     const m = memory();
     if (m.solo?.id !== id || m.solo?.date !== S.today()) {
@@ -75,12 +86,13 @@
     return '<button type="button" data-word-act="'+action+'" data-value="'+esc(value)+'" class="'+cls+'" '+extra+'>'+esc(label)+'</button>';
   }
   function choices(card) {
-    const start = library.indexOf(card);
-    const alternatives = library.slice(start+1).concat(library.slice(0,start)).filter(other =>
-      other.topic !== card.topic && other.meaning !== card.meaning && other.pos === card.pos);
-    const fallback = library.filter(other => other.topic !== card.topic && other.meaning !== card.meaning);
-    const pool = [...new Set([...alternatives, ...fallback].map(other=>other.meaning))];
-    const options = [pool[0],pool[Math.max(1,Math.floor(pool.length/2))]];
+    const start = library.indexOf(card), rich=pools.rich;
+    const eligible=rich.filter(other=>other.id!==card.id && other.meaning!==card.meaning &&
+      !other.meaning.split(/[；，、]/).some(part=>part.length>1 && card.meaning.includes(part)));
+    const similar=eligible.filter(other=>other.pos===card.pos);
+    const pool=(similar.length>4?similar:eligible).map(other=>other.meaning);
+    const pivot=start%pool.length;
+    const options=[pool[pivot],pool[(pivot+Math.floor(pool.length/2))%pool.length]];
     options.splice(start%3,0,card.meaning);
     return options;
   }
@@ -93,18 +105,22 @@
     const m=memory(), track=S.state.goal?.track||'cet4';
     const b=m.daily?.track===track||!m.daily?.track ? m.daily : m.paused?.[track];
     if (!b || b.date !== S.today()) return '开始今日 6 词';
-    return b.done ? '查看今日结果' : '继续今日 6 词';
+    return b.done ? (activeGroup(b).done?'查看今日结果':'继续今日加练') : '继续今日 6 词';
   }
   function wordList() {
-    const term = filters.search.toLowerCase().trim();
-    const match = library.filter(card => (!filters.level || card.level === filters.level) &&
-      (!filters.topic || card.topic===filters.topic) && (!filters.saved || memory().favorites[card.id]) &&
-      (!term || [card.word,card.meaning,card.phrase,card.topic].some(v=>v.toLowerCase().includes(term))));
-    const entries=match.slice(0,filters.limit).map(card =>
-      '<a class="entry word-entry" href="#/words/'+encodeURIComponent(card.id)+'"><span><strong lang="en">'+esc(card.word)+'</strong><small>'+esc(card.pos)+' · '+esc(card.meaning)+'</small></span><span class="meta">'+esc(status(card))+'</span></a>').join('');
-    return '<p class="meta" role="status">'+match.length+' 个词'+(filters.saved?' · 已收藏':'')+'</p>'+
+    const term=filters.search.toLowerCase().trim(), m=memory(),today=S.today(),pool=pools[filters.level]||library;
+    const match=pool.filter(card=>(!filters.topic||card.topic===filters.topic) &&
+      (filters.scope==='all'||(filters.scope==='saved'?m.favorites[card.id]:m.progress[card.id]?.due<=today)) &&
+      (!term || [card.word,card.meaning,card.phrase,card.parent,...(card.aliases||[])].some(value=>value&&value.toLowerCase().includes(term))));
+    if(term){let idx=match.findIndex(card=>card.id===term);if(idx<0)idx=match.findIndex(card=>card.aliases?.includes(term));if(idx>0)match.unshift(match.splice(idx,1)[0]);}
+    const pages=Math.max(1,Math.ceil(match.length/pageSize));filters.page=Math.min(Math.max(1,filters.page),pages);
+    const start=(filters.page-1)*pageSize;
+    const entries=match.slice(start,start+pageSize).map(card =>
+      '<a class="entry word-entry" href="#/'+cardRoute(card.id)+'"><span><strong lang="en">'+esc(nameOf(card))+'</strong><small>'+esc(card.pos)+' · '+esc(card.meaning)+'</small></span><span class="meta">'+esc(status(card))+'</span></a>').join('');
+    const pageNav=pages>1?'<div class="actions word-page">'+button('page','上一页','secondary',filters.page-1,filters.page===1?'disabled':'')+'<span>第 '+filters.page+' / '+pages+' 页</span>'+button('page','下一页','secondary',filters.page+1,filters.page===pages?'disabled':'')+'</div>':'';
+    return '<p class="meta" data-word-total role="status">'+match.length+' 个词</p>'+
       (entries?'<div class="catalog">'+entries+'</div>':'<p class="card">当前没有匹配的词。可以换个关键词，或查看全部词。</p>')+
-      (match.length>filters.limit?button('more','再看 '+Math.min(match.length-filters.limit,20)+' 个词'):'');
+      pageNav;
   }
   function updateList() {
     const el = document.querySelector('[data-word-list]');
@@ -115,47 +131,70 @@
       values.map(([key,title])=>'<option value="'+esc(key)+'"'+(key===active?' selected':'')+'>'+esc(title)+'</option>').join('')+'</select></label>';
   }
   function catalogue() {
-    const due=Object.values(memory().progress).filter(p=>p.due<=S.today()).length;
+    const track=trackNow(), today=S.today(),m=memory();
+    if(filters.lastTrack!==track){filters.level=track;filters.lastTrack=track;filters.page=1;filters.topic='';}
+    const due=(pools[track]||library).filter(w=>m.progress[w.id]?.due<=today).length;
     const topics=[...new Set(library.map(card=>card.topic))].map(topic=>[topic,topic]);
-    S.view({title:'单词',kicker:'词汇学习',back:'',body:'<div class="stack word-module"><section class="card word-day-card"><p class="eyebrow">每日 6 词</p><h2>看懂，还要能写出。</h2><p>先认词，再用一句话回想拼写。'+(due?'今天有 '+due+' 个词到期，优先复习。':'今天的词会按你的备考目标安排。')+'</p><div class="actions">'+S.link('words/today',dailyLabel(),'primary')+S.link('words/sources','词库依据','secondary')+'</div></section>'+
-      '<section class="card stack"><div class="split"><h2>主题词库</h2><span class="meta">'+library.length+' 词 · '+topics.length+' 个主题</span></div><label class="word-filter">找一个词<input type="search" data-word-search value="'+esc(filters.search)+'" placeholder="输入英文、中文或搭配" autocomplete="off"></label>'+
-      '<div class="word-filters">'+select('学习阶段','level',Object.entries(bands),filters.level,'全部阶段')+select('主题','topic',topics,filters.topic,'全部主题')+'</div>'+
-      '<div class="actions">'+button('scope','全部词','pill '+(!filters.saved?'active':''),'all','aria-pressed="'+!filters.saved+'"')+button('scope','我的生词（'+Object.keys(memory().favorites).length+'）','pill '+(filters.saved?'active':''),'saved','aria-pressed="'+filters.saved+'"')+'</div><div class="stack" data-word-list>'+wordList()+'</div></section></div>'});
+    const audioControls=window.FullStopPronunciation?.controls?.()||'';
+    S.view({title:'单词',kicker:'词汇学习',back:'',body:'<div class="stack word-module"><section class="card word-day-card"><p class="eyebrow">每日 6 词</p><h2>今天学哪几个词？</h2><p>'+(due?'当前目标有 '+due+' 个词到期，今天优先复习。':'先认词义，再遮住英文回想拼写。')+'</p><div class="actions">'+S.link('words/today',dailyLabel(),'primary')+S.link('words/sources','查看范围与来源','secondary')+'</div></section>'+
+      '<section class="card stack"><div class="split"><h2>查词与练习</h2><span class="meta">'+library.length+' 个不同拼写</span></div><p class="meta">四级 '+pools.cet4.length+' 个，六级在此基础上增加 '+pools.added.length+' 个。词族派生词按不同拼写收录。</p><label class="word-filter">找一个词<input type="search" data-word-search value="'+esc(filters.search)+'" placeholder="输入英文、中文或搭配" autocomplete="off"></label>'+
+      '<div class="word-filters">'+select('词库范围','level',Object.entries(scopes).map(([k,v])=>[k,v+' · '+pools[k].length]),filters.level,'全部词库')+select('卡片类型或主题','topic',topics,filters.topic,'全部类型与主题')+'</div>'+
+      '<div class="actions">'+[['all','全部'],['saved','我的生词'],['due','到期复习']].map(([v,title])=>button('scope',title,'pill '+(filters.scope===v?'active':''),v,'aria-pressed="'+(filters.scope===v)+'"')).join('')+'</div><div class="stack" data-word-list>'+wordList()+'</div></section>'+(audioControls?'<details class="card"><summary>离线发音</summary>'+audioControls+'</details>':'')+'</div>'});
   }
   function sources() {
     const rows=window.WORD_SOURCES.map(s=>'<article class="card"><h2><a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title)+'</a></h2><p>'+esc(s.note)+'</p></article>').join('');
-    S.view({title:'选词与资料',kicker:'单词',back:'words',body:'<div class="stack word-module"><p>三个阶段共 '+library.length+' 个精选词。每张卡训练一个常见义项，例句和译文配套编写。</p>'+rows+'</div>'});
+    const meta=window.WORD_LEXICON;
+    S.view({title:'词库范围与来源',kicker:'单词',back:'words',body:'<div class="stack word-module"><section class="card stack"><h2>怎么数这些词？</h2><p>官方 2016 年大纲说明列有 5418 个词目，六级增补带星号。这里将同形词合并，词族派生词及列出的完整拼法分别做卡。学习卡统计的是不同拼写。</p><p>四级 '+pools.cet4.length+' 个（词目拼写 '+meta.headwords4+'，词族 '+meta.family4+'）。六级新增 '+pools.added.length+' 个（词目拼写 '+meta.headwords6+'，词族 '+meta.family6+'），六级累计 '+pools.cet6.length+' 个。两个补充词也进入全库。</p><p>湖北通用基础 '+pools.hubei.length+' 个，根据大纲未加星词及 ECDICT 基础标签并补充校园用词选取。湖北官方考试要求未在所引文件中给出逐词清单，这里作为备考自选范围。</p><p>其中 '+pools.rich.length+' 张精讲卡含原创搭配、双语例句与语境拼写。其他词卡提供释义、认词和听音回想拼写。</p></section>'+rows+'<details class="card"><summary>词典许可与文件校验</summary><pre class="word-license">'+esc(meta.license)+'</pre><p class="meta">词典 CSV SHA-256<br>'+esc(meta.dictionarySha256)+'</p><p class="meta">考试大纲 PDF SHA-256<br>'+esc(meta.syllabusSha256)+'</p></details></div>'});
   }
   function current() {
-    if (path==='today') {const batch=daily();return {card:byId.get(batch.ids[batch.index]),state:batch,isDaily:true};}
-    return {card:byId.get(path),state:solo(path),isDaily:false};
+    if (path==='today') {const day=daily(),batch=activeGroup(day);return {card:byId.get(batch.ids[batch.index]),state:batch,isDaily:true,isExtra:batch!==day};}
+    const id=path.startsWith('w/')?path.slice(2):path;
+    return {card:byId.get(id),state:solo(id),isDaily:false};
   }
   function example(card) {
     return '<div class="passage word-example"><span lang="en">'+esc(card.example)+'</span><p>'+esc(card.translation)+'</p></div>';
   }
+  function related(card) {
+    if(card.parent){
+      const parent=byId.get(card.parent);
+      if(parent)return '<p class="meta">同词族的词目　<a href="#/'+cardRoute(parent.id)+'" lang="en">'+esc(nameOf(parent))+'</a> · '+esc(parent.meaning)+'</p>';
+    }
+    if(card.page)return '<p class="meta">大纲词表 · 印刷页 '+card.page+'</p>';
+    return '';
+  }
   function studyCard() {
-    const {card,state,isDaily}=current();
+    const {card,state,isDaily,isExtra}=current();
     if (isDaily && state.done) {
-      S.view({title:'今日单词完成',kicker:'每日 6 词',back:'words',body:'<section class="card stack word-module"><h2>独立拼对 '+state.score+' / '+state.ids.length+' 个词</h2><p>点词可以回看释义，薄弱词明天优先复习。</p><div class="catalog">'+state.ids.map(id=>'<a class="entry word-entry" href="#/words/'+encodeURIComponent(id)+'"><strong lang="en">'+esc(byId.get(id).word)+'</strong><span>'+esc(status(byId.get(id)))+'</span></a>').join('')+'</div>'+S.link('words','回到词库','primary')+'</section>'});return;
+      const day=daily(),finished=groups(day),seen=new Set(finished.flatMap(group=>group.ids));
+      const hasMore=(pools[trackNow()]||library).some(w=>!seen.has(w.id)&&memory().progress[w.id]?.last!==S.today());
+      const results=group=>group.ids.map(id=>{
+        const w=byId.get(id),missed=group.missed?.includes(id)??(memory().progress[id]?.step===0);
+        return '<a class="entry word-entry" href="#/'+cardRoute(id)+'"><strong lang="en">'+esc(nameOf(w))+'</strong><span>'+esc(missed?'再巩固':status(w))+'</span></a>';
+      }).join('');
+      const history=finished.slice(0,-1).map((g,i)=>'<details class="card"><summary>'+(i===0?'今日首组':'加练第 '+i+' 组')+' · 拼对 '+g.score+' / '+g.ids.length+'</summary><div class="catalog">'+results(g)+'</div></details>').join('');
+      S.view({title:isExtra?'本组加练完成':'今日单词完成',kicker:'今日已打卡 · 已练 '+seen.size+' 个词',back:'words',body:'<div class="stack word-module"><section class="card stack"><h2>独立拼对 '+state.score+' / '+state.ids.length+' 个词</h2><p>点词可以回看释义。标为「再巩固」的词将从明天开始复习。</p><div class="actions">'+(hasMore?button('more','再学 6 个词','primary'):'')+S.link('words','回到词库','secondary')+'</div><div class="catalog">'+results(state)+'</div></section>'+history+'</div>'});return;
     }
     if (!card) {catalogue();return;}
     const fav=!!memory().favorites[card.id];
     const reviewing = state.phase==='back';
     const feedback = state.phase==='graded';
     const spelling = state.phase==='spell' || feedback;
-    const progress=isDaily?'第 '+(state.index+1)+' / '+state.ids.length+' 个词':card.topic;
-    const top='<div class="split"><span class="meta">'+esc(bands[card.level])+' · '+esc(card.pos)+'</span>'+button('favorite',fav?'已收藏':'收藏生词','pill '+(fav?'active':''),'','aria-pressed="'+fav+'"')+'</div>';
+    const progress=isDaily?(isExtra?'额外加练 · ':'')+'第 '+(state.index+1)+' / '+state.ids.length+' 个词':card.topic;
+    const top='<div class="split"><span class="meta">'+esc(labelFor(card))+' · '+esc(card.pos)+'</span>'+button('favorite',fav?'已收藏':'收藏生词','pill '+(fav?'active':''),'','aria-pressed="'+fav+'"')+'</div>';
     let inner;
     if (!spelling) {
       const guessing = state.phase==='guess';
       const guessFeedback = state.guessResult===undefined ? '' : '<p class="meta" role="status">'+(state.guessResult?'猜对了。':'再看一眼这个词的用法。')+'</p>';
-      inner='<div class="word-flash '+(reviewing?'is-open':'')+'"><h2 lang="en" class="word-head">'+esc(card.word)+'</h2>'+
+      inner='<div class="word-flash '+(reviewing?'is-open':'')+'"><h2 lang="en" class="word-head">'+esc(nameOf(card))+'</h2>'+
+        '<p class="word-phonetic" aria-label="参考标音">'+esc(card.phonetic)+'</p>'+
         button('audio','听发音','secondary')+'<span class="meta" data-word-voice role="status"></span>'+
-        (reviewing?'<div class="word-back">'+guessFeedback+'<h3>'+esc(card.meaning)+'</h3><p lang="en">'+esc(card.phrase)+'</p>'+example(card)+'</div>':'<p class="meta">先想一想，它在这个搭配里是什么意思？</p><p class="passage" lang="en">'+esc(card.phrase)+'</p>')+'</div>'+
+        (reviewing?'<div class="word-back">'+guessFeedback+'<h3>'+esc(card.meaning)+'</h3>'+
+          (card.aliases?.length?'<p class="meta">本卡也接受　<span lang="en">'+esc(card.aliases.join(' / '))+'</span></p>':'')+
+          (card.enriched?'<p lang="en">'+esc(card.phrase)+'</p>'+example(card):related(card))+'</div>':(card.enriched?'<p class="meta">先想一想，它在这个搭配里是什么意思？</p><p class="passage" lang="en">'+esc(card.phrase)+'</p>':'<p class="meta">读一遍这个词，回忆它的一种常见含义。</p>'))+'</div>'+
         (guessing?'<div class="stack">'+choices(card).map((text,i)=>button('meaning',text,'secondary',i)).join('')+'</div>':
-          '<div class="actions">'+button(reviewing?'spell':'flip',reviewing?'用句子练拼写':'翻开看词义','primary')+(reviewing?'':button('guess','猜一猜词义')+button('spell','直接练拼写'))+'</div>');
+          '<div class="actions">'+button(reviewing?'spell':'flip',reviewing?(card.enriched?'用句子练拼写':'遮住单词，练拼写'):'翻开看词义','primary')+(reviewing?'':button('guess','猜一猜词义')+button('spell','直接练拼写'))+'</div>');
     } else {
-      inner='<h2>把句子补完整</h2><p class="meta">'+esc(card.pos)+' · '+esc(card.meaning)+'</p><p class="passage" lang="en">'+esc(card.cloze)+'</p><p>'+esc(card.translation)+'</p>';
+      inner='<h2>'+(card.enriched?'把句子补完整':'写出刚才学过的词')+'</h2><p class="meta">'+esc(card.pos)+' · '+esc(card.meaning)+'</p>'+(card.enriched?'<p class="passage" lang="en">'+esc(card.cloze)+'</p><p>'+esc(card.translation)+'</p>':'<p class="meta">开头字母 '+esc(nameOf(card).slice(0,1))+' · '+card.id.replace(/[^\p{L}]/gu,'').length+' 个字母</p>'+(!feedback?'<div>'+button('audio','听发音')+'<span class="meta" data-word-voice role="status"></span></div>':''));
       if (!feedback) {
         inner+='<form data-word-form class="stack"><label class="word-filter">填入这个词<input type="text" data-word-answer value="'+esc(state.draft)+'" placeholder="输入英文单词" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="word-input-status"></label>'+
         '<div id="word-input-status" class="meta" role="status"></div><div class="actions"><button type="submit" class="primary">检查拼写</button>'+button('skip','想不起来，看答案')+'</div></form>';
@@ -163,22 +202,28 @@
         const g=state.grade;
         inner+='<div role="status" class="feedback '+(g.correct?'correct':'wrong')+'"><strong>'+esc(g.correct?'拼对了':g.value?'再记一次':'一起读一遍')+'</strong>'+
           (!g.correct&&g.value?'<p>你填写了 <span lang="en">'+esc(g.value)+'</span></p>':'')+
-          '<p><span lang="en">'+esc(card.word)+'</span> · '+esc(card.meaning)+'</p><p lang="en">'+esc(card.example)+'</p><p>搭配 <span lang="en">'+esc(card.phrase)+'</span></p></div><div class="actions">'+button(isDaily?'next':'again',isDaily?(state.index+1===state.ids.length?'完成今日单词':'下一个词'):'再练一次','primary')+button('audio','听发音')+'</div><span class="meta" data-word-voice role="status"></span>';
+          '<p><span lang="en">'+esc(nameOf(card))+'</span> · '+esc(card.meaning)+'</p>'+(card.enriched?'<p lang="en">'+esc(card.example)+'</p><p>搭配 <span lang="en">'+esc(card.phrase)+'</span></p>':related(card))+'</div><div class="actions">'+button(isDaily?'next':'again',isDaily?(state.index+1===state.ids.length?(isExtra?'完成本组加练':'完成今日单词'):'下一个词'):'再练一次','primary')+button('audio','听发音')+'</div><span class="meta" data-word-voice role="status"></span>';
       }
     }
     S.view({title:isDaily?'今日单词':'单词卡',kicker:progress,back:'words',body:'<section class="card stack word-module">'+top+inner+'</section>'});
   }
-  function stopVoice(){if(voice){voice.onended=null;voice.pause();voice=null;}}
-  function playWord(){
+  let voiceGeneration=0;
+  function stopVoice(){voiceGeneration++;if(voice){voice.onended=null;voice.pause();voice=null;}}
+  async function playWord(){
     const {card}=current();
     const note=document.querySelector('[data-word-voice]');
     stopVoice();
-    const source=window.WORD_AUDIO?.[card.word];
-    if (!source) {if(note)note.textContent='暂时无法播放，请重试。';return;}
-    voice=new Audio(source);
-    if(note)note.textContent='正在播放';
-    voice.onended=()=>{if(note.isConnected)note.textContent='';};
-    voice.play().catch(()=>{if(note.isConnected)note.textContent='没有播放成功，请再点一次。';});
+    const generation=voiceGeneration;
+    if(note)note.textContent='准备发音…';
+    try{
+      const source=window.WORD_AUDIO?.[card.id] || await window.FullStopPronunciation?.get(card.id);
+      if(generation!==voiceGeneration||!note?.isConnected)return;
+      if(!source)throw new Error('unavailable');
+      voice=new Audio(source);
+      voice.onended=()=>{if(note.isConnected)note.textContent='';};
+      try{await voice.play();}catch{if(generation===voiceGeneration&&note.isConnected)note.textContent='没有播放成功，请再点一次。';return;}
+      if(generation===voiceGeneration&&note.isConnected)note.textContent='正在播放';
+    }catch{if(generation===voiceGeneration&&note?.isConnected)note.textContent='首次播放该组发音需要联网；电脑单文件可离线听全部。';}
   }
   function grade(skipped) {
     const {card,state,isDaily}=current();
@@ -186,24 +231,26 @@
     const input=document.querySelector('[data-word-answer]');
     const value=skipped?'':input.value.trim();
     if (!skipped&&!value) {document.getElementById('word-input-status').textContent='先输入一个词，或点「想不起来」。';input.focus();return;}
-    const correct=!skipped && value.toLowerCase()===card.word;
+    const normalize=s=>s.trim().normalize('NFC').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ');
+    const correct=!skipped && [card.id,...(card.aliases||[])].some(spelling=>normalize(value)===normalize(spelling));
     state.grade={correct,value};state.phase='graded';state.draft='';
     if (isDaily && correct) state.score++;
+    if (isDaily && !correct) (state.missed||=[]).push(card.id);
     schedule(card,correct);
     S.save();studyCard();
   }
   function route({id}) {
     stopVoice();path=id||'';
     if (path==='sources') sources();
-    else if (path==='today'||byId.has(path)) studyCard();
+    else if (path==='today'||byId.has(path.startsWith('w/')?path.slice(2):path)) studyCard();
     else catalogue();
   }
   document.addEventListener('input',ev=>{
-    if (ev.target.matches('[data-word-search]')) {filters.search=ev.target.value;filters.limit=20;updateList();}
+    if (ev.target.matches('[data-word-search]')) {filters.search=ev.target.value;filters.page=1;updateList();}
     if (ev.target.matches('[data-word-answer]')) {current().state.draft=ev.target.value;S.save();}
   });
   document.addEventListener('change',ev=>{
-    if (ev.target.matches('[data-word-filter]')) {filters[ev.target.dataset.wordFilter]=ev.target.value;filters.limit=20;updateList();}
+    if (ev.target.matches('[data-word-filter]')) {filters[ev.target.dataset.wordFilter]=ev.target.value;filters.page=1;updateList();}
   });
   document.addEventListener('submit',ev=>{
     if(ev.target.matches('[data-word-form]')) {ev.preventDefault();grade(false);}
@@ -211,12 +258,18 @@
   document.addEventListener('click',ev=>{
     const b=ev.target.closest('[data-word-act]');if(!b)return;
     const act=b.dataset.wordAct;
-    if (act==='more'){filters.limit+=20;updateList();return;}
-    if (act==='scope'){filters.saved=b.dataset.value==='saved';filters.limit=20;catalogue();return;}
+    if (act==='page'){filters.page=Number(b.dataset.value);updateList();document.querySelector('[data-word-list]').scrollIntoView({block:'start'});return;}
+    if (act==='scope'){filters.scope=b.dataset.value;filters.page=1;catalogue();return;}
     if (act==='audio'){playWord();return;}
-    const {card,state,isDaily}=current();
+    const {card,state,isDaily,isExtra}=current();
     if (!card)return;
     stopVoice();
+    if(act==='more' && isDaily && state.done){
+      const day=daily(),seen=new Set(groups(day).flatMap(group=>group.ids));
+      const batch=newBatch(seen);
+      if(batch.ids.length)(day.extras||=[]).push(batch);
+      S.save();studyCard();return;
+    }
     if (act==='favorite'){const fav=memory().favorites;if(fav[card.id])delete fav[card.id];else fav[card.id]=true;}
     if (act==='flip') {state.phase='back';delete state.guessResult;}
     if (act==='guess') {state.phase='guess';delete state.guessResult;}
@@ -224,7 +277,7 @@
     if (act==='spell'||act==='again'){state.phase='spell';state.draft='';state.grade=null;}
     if (act==='skip'){grade(true);return;}
     if (act==='next'&&isDaily&&state.phase==='graded'&&!state.done){
-      if (state.index+1===state.ids.length) {state.done=true;S.complete('words');}
+      if (state.index+1===state.ids.length) {state.done=true;if(!isExtra)S.complete('words');}
       else {state.index++;state.phase='front';state.draft='';state.grade=null;delete state.guessResult;}
     }
     S.save();studyCard();
