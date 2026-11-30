@@ -20,7 +20,6 @@
   const filters = {search:'',level:'',topic:'',scope:'all',page:1,lastTrack:''};
   const esc = value => S.esc(String(value == null ? '' : value));
   let path = '';
-  let voice = null;
 
   function memory() {
     const m = S.state.words || (S.state.words = {});
@@ -205,26 +204,171 @@
           '<p><span lang="en">'+esc(nameOf(card))+'</span> · '+esc(card.meaning)+'</p>'+(card.enriched?'<p lang="en">'+esc(card.example)+'</p><p>搭配 <span lang="en">'+esc(card.phrase)+'</span></p>':related(card))+'</div><div class="actions">'+button(isDaily?'next':'again',isDaily?(state.index+1===state.ids.length?(isExtra?'完成本组加练':'完成今日单词'):'下一个词'):'再练一次','primary')+button('audio','听发音')+'</div><span class="meta" data-word-voice role="status"></span>';
       }
     }
-    S.view({title:isDaily?'今日单词':'单词卡',kicker:progress,back:'words',body:'<section class="card stack word-module">'+top+inner+'</section>'});
+    const help='<details class="word-audio-help" data-voice-help><summary>听不到声音？</summary><p class="meta">用下面的播放器直接播放这个词。</p><audio data-native-word controls preload="none" aria-label="备用单词播放器"></audio><p class="meta">也可以测试一声短音。若进度条在走却听不到，请在播放时调大媒体音量，并确认声音从手机还是耳机输出。</p><button type="button" class="secondary" data-tone>测试提示音</button><p class="meta" role="status" data-tone-status></p></details>';
+    S.view({title:isDaily?'今日单词':'单词卡',kicker:progress,back:'words',body:'<section class="card stack word-module">'+top+inner+(inner.includes('data-word-voice')?help:'')+'</section>'});
+    prepareVoice(card.id);
   }
-  let voiceGeneration=0;
-  function stopVoice(){voiceGeneration++;if(voice){voice.onended=null;voice.pause();voice=null;}}
-  async function playWord(){
-    const {card}=current();
-    const note=document.querySelector('[data-word-voice]');
+  let prepared, context, media, manual, playingNode, testTone, generation=0, feedbackTimer, deadline;
+  // Keep the media playback route used by iPhone/iPad, including their media-volume behavior.
+  const appleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  function bounded(promise,ms,fallback){
+    let timer;
+    return Promise.race([promise,new Promise(ok=>{timer=setTimeout(()=>ok(fallback),ms);})]).finally(()=>clearTimeout(timer));
+  }
+  function audioContext(){
+    if(context===undefined){
+      try{const C=window.AudioContext||window.webkitAudioContext;context=new C({latencyHint:'interactive'});}
+      catch{context=null;}
+    }
+    return context;
+  }
+  function nativeMedia(src){
+    if(!media){media=new Audio();media.preload='auto';}
+    if(media.getAttribute('src')!==src){media.src=src;media.load();}
+    return media;
+  }
+  function startOffset(buffer){
+    // Preserve a short lead-in before the first signal, including soft consonants.
+    const samples=buffer.getChannelData(0),rate=buffer.sampleRate;
+    const limit=Math.min(samples.length,Math.floor(rate*0.24));
+    for(let i=0;i<limit;i++)if(Math.abs(samples[i])>0.0004)return Math.max(0,i/rate-0.012);
+    return 0;
+  }
+  function prepareVoice(id){
+    if(prepared?.id===id && !prepared.failed)return prepared;
+    if(prepared?.blobUrl)URL.revokeObjectURL(prepared.blobUrl);
+    const clip=prepared={id,src:'',buffer:null,offset:0,failed:false};
+    const ctx=audioContext();
+    clip.sourceReady=(async()=>{
+      const src=window.WORD_AUDIO?.[id] || await window.FullStopPronunciation?.get(id);
+      if(!src)throw Error('missing audio');
+      if(prepared!==clip)return;
+      clip.src=src;
+      const raw=atob(src.slice(src.indexOf(',')+1));
+      clip.bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+      if(URL.createObjectURL){
+        clip.blobUrl=URL.createObjectURL(new Blob([clip.bytes],{type:'audio/mpeg'}));
+        clip.src=clip.blobUrl;
+      }
+      nativeMedia(clip.src);
+      const panel=document.querySelector('[data-voice-help][open]');
+      if(panel)refreshNative(panel,clip);
+    })().catch(()=>{clip.failed=true;});
+    clip.ready=clip.sourceReady.then(async()=>{
+      if(prepared!==clip||!clip.src)return;
+      if(ctx){
+        try{
+          clip.buffer=await ctx.decodeAudioData(clip.bytes.buffer);
+          clip.offset=startOffset(clip.buffer);
+          return;
+        }catch{/* Some mobile browsers can play an MP3 even when Web Audio cannot decode it. */}
+      }
+    });
+    return clip;
+  }
+  function stopVoice(keep){
+    generation++;clearTimeout(feedbackTimer);clearTimeout(deadline);
+    if(playingNode){
+      playingNode.onended=null;
+      playingNode.stop();playingNode.disconnect();playingNode=null;
+    }
+    if(media){media.onended=null;media.pause();}
+    if(manual && manual!==keep){manual.pause();manual=null;}
+    if(testTone){testTone.onended=null;testTone.pause();}
+  }
+  function leaveVoice(){
     stopVoice();
-    const generation=voiceGeneration;
-    if(note)note.textContent='准备发音…';
-    try{
-      const source=window.WORD_AUDIO?.[card.id] || await window.FullStopPronunciation?.get(card.id);
-      if(generation!==voiceGeneration||!note?.isConnected)return;
-      if(!source)throw new Error('unavailable');
-      voice=new Audio(source);
-      voice.onended=()=>{if(note.isConnected)note.textContent='';};
-      try{await voice.play();}catch{if(generation===voiceGeneration&&note.isConnected)note.textContent='没有播放成功，请再点一次。';return;}
-      if(generation===voiceGeneration&&note.isConnected)note.textContent='正在播放';
-    }catch{if(generation===voiceGeneration&&note?.isConnected)note.textContent='首次播放该组发音需要联网；电脑单文件可离线听全部。';}
+    if(prepared?.blobUrl)URL.revokeObjectURL(prepared.blobUrl);
+    prepared=null;
   }
+  async function playWord(){
+    const note=document.querySelector('[data-word-voice]');
+    if(!note)return;
+    stopVoice();
+    document.querySelector('[data-native-word]')?.pause();
+    const token=generation,clip=prepareVoice(current().card.id),ctx=context;
+    const active=()=>token===generation && note.isConnected;
+    const ended=()=>{if(active())note.textContent='';};
+    note.textContent='';
+    feedbackTimer=setTimeout(()=>{if(active())note.textContent=clip.src?'正在开启声音…':'正在载入这个词的发音…';},180);
+    const showHelp=message=>{
+      if(!active())return;
+      note.textContent=message;
+      const panel=document.querySelector('[data-voice-help]');if(panel)panel.open=true;
+    };
+    deadline=setTimeout(()=>{
+      if(!active())return;
+      showHelp(clip.src?'手机还没开始播放。请试下方备用播放器。':'发音还没载入，请联网后再点一次。');
+      stopVoice();
+    },7500);
+    // Request the output device in the tap handler, while user activation is available.
+    try{
+      if(appleMobile && clip.src){
+        const audio=nativeMedia(clip.src);
+        audio.currentTime=0;audio.onended=ended;
+        const opened=await bounded(audio.play().then(()=>true,()=>false),600,false);
+        if(!active())return;
+        if(opened){note.textContent='正在播放';return;}
+        audio.pause();
+      }
+      const running=ctx && ctx.state!=='running' ? bounded(ctx.resume().then(()=>ctx.state==='running',()=>false),450,false) : null;
+      if(!clip.src)await clip.sourceReady;
+      if(!active())return;
+      if(!clip.src){showHelp('首次播放这个词需要联网，请联网后再点一次。');return;}
+      if(ctx && !clip.buffer)await bounded(clip.ready,180,null);
+      if(!active())return;
+      let started=false;
+      if(clip.buffer && (ctx.state==='running'||(running && await running))){
+        if(!active())return;
+        try{
+          const node=ctx.createBufferSource();
+          node.buffer=clip.buffer;node.connect(ctx.destination);
+          node.onended=()=>{node.disconnect();if(playingNode===node)playingNode=null;ended();};
+          node.start(0,clip.offset);playingNode=node;started=true;
+        }catch{/* Try the device's media player in the same tap. */}
+      }
+      if(!started){
+        if(!active())return;
+        const audio=nativeMedia(clip.src);
+        audio.currentTime=0;audio.onended=ended;await audio.play();
+      }
+      if(active())note.textContent='正在播放';
+    }catch{showHelp('手机没有开始播放，请试下方备用播放器。');}
+    finally{if(active()){clearTimeout(feedbackTimer);clearTimeout(deadline);}}
+  }
+  // A local PCM tone tests media output independently of the MP3 recording and the network.
+  function toneUrl(){
+    const rate=16000,count=5120,b=new ArrayBuffer(44+count*2),v=new DataView(b);
+    const ascii=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};
+    ascii(0,'RIFF');v.setUint32(4,b.byteLength-8,true);ascii(8,'WAVEfmt ');v.setUint32(16,16,true);
+    v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);
+    v.setUint16(32,2,true);v.setUint16(34,16,true);ascii(36,'data');v.setUint32(40,count*2,true);
+    for(let i=0;i<count;i++)v.setInt16(44+2*i,6500*Math.sin(i*2*Math.PI*640/rate)*Math.min(1,i/180,(count-i)/180),true);
+    return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+  }
+  function refreshNative(panel,clip){
+    const attach=()=>{
+      const player=panel.querySelector('[data-native-word]');
+      if(panel.open&&panel.isConnected&&prepared===clip&&clip.src&&player.getAttribute('src')!==clip.src)player.src=clip.src;
+    };
+    if(clip.src)attach();else clip.sourceReady.then(attach);
+  }
+  document.addEventListener('toggle',event=>{
+    if(event.target.matches?.('[data-voice-help]')&&event.target.open)refreshNative(event.target,prepareVoice(current().card.id));
+  },true);
+  document.addEventListener('play',event=>{if(event.target.matches?.('[data-native-word]')){stopVoice(event.target);manual=event.target;}},true);
+  document.addEventListener('click',async event=>{
+    if(!event.target.closest('[data-tone]'))return;
+    stopVoice();document.querySelector('[data-native-word]')?.pause();
+    const status=document.querySelector('[data-tone-status]'),token=generation;
+    try{
+      testTone||=new Audio(toneUrl());testTone.currentTime=0;
+      status.textContent='正在测试…';
+      if(!await bounded(testTone.play().then(()=>true),2500,false))throw Error();
+      if(token===generation)status.textContent='已开始播放提示音。若听不到，请检查媒体音量和输出设备。';
+    }catch{if(token===generation){testTone?.pause();status.textContent='浏览器没有启动提示音。可用系统浏览器重新打开再试。';}}
+  });
   function grade(skipped) {
     const {card,state,isDaily}=current();
     if (!card || state.phase!=='spell') return;
@@ -282,6 +426,8 @@
     }
     S.save();studyCard();
   });
-  window.addEventListener('hashchange',stopVoice);
+  window.addEventListener('hashchange',leaveVoice);
+  window.addEventListener('pagehide',leaveVoice);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
   S.register('words',route);
 })();

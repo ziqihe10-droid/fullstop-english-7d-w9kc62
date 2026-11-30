@@ -1,7 +1,7 @@
 /* Bump the version whenever the course or its assets change. */
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
-const version = prefix + "academy-20261130-v3";
+const version = prefix + "academy-20261130-voice4";
 const page = new URL("index.html", scope).href;
 const resources = [
   "index.html", "study.html", "exam.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
