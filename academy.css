@@ -1,4 +1,13 @@
 .academy-shell{max-width:1280px;--surface:#191c18;--glass:#20251e;--thin:#343a30}
+.public-papers-open #academy .academy-content { display:none; }
+.public-papers-open #academy .academy-shell { padding-bottom:0; }
+.public-paper-surface { max-width:1180px; padding-bottom:1rem; }
+.public-paper-toolbar { display:flex; justify-content:flex-end; }
+.public-paper-surface iframe { display:block; width:100%; height:calc(100vh - 145px); height:calc(100dvh - 145px); min-height:320px; border:0; }
+@media(max-width:760px) {
+  .public-paper-surface { padding:0 12px calc(65px + env(safe-area-inset-bottom)); }
+  .public-paper-surface iframe { height:calc(100vh - 178px); height:calc(100dvh - 178px); }
+}
 .release-notice {
   background: #171b15;
   border-bottom: 1px solid var(--rule);

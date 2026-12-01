@@ -78,12 +78,24 @@
           esc(p.title)+'</strong><small>'+esc(p.format)+'</small></span><span class="meta">'+(practiced?'已练':'查看')+'</span></a>';
       }).join('')+'</div>':'<p class="empty">这组筛选暂时没有资料。切换到“往年真题”或“考试要求”即可继续。</p>');
   }
+  function privateEntry() {
+    active = '';
+    S.view({title:'已购真题',kicker:'新版 · 英语四级与六级',body:
+      '<section class="card stack" data-owned-paper-entry>'+
+      '<p>新版收录四级 20 套、六级 20 套，每套附原卷和解析。</p>'+
+      '<p class="meta" data-paper-access>外网入口尚未开放，已购真题目前仅在存放资料的电脑上可用。保留这个网址，上线后仍从这里进入。</p>'+
+      '<div class="actions"><a class="primary" data-open-owned hidden rel="noreferrer">生日登录，进入已购真题</a>'+
+      '<a class="primary" data-open-local-owned hidden rel="noreferrer">在资料电脑打开已购真题</a>'+
+      S.link('papers/legacy','查看旧版练习','secondary')+'</div>'+
+      '<p class="meta" data-paper-local-help hidden>请在存放资料的电脑上打开。若打不开，双击桌面的“句点英语·备考版”后再试。</p>'+
+      '<p class="meta">公开旧版的练习和这台设备上保存的作答仍可查看。</p></section>'});
+  }
   function catalog() {
     active = '';
-    const today = todayPaper();
-    S.view({title:'真题练习室',kicker:'考试练习',back:'today',body:
+    const today = S.state.goal && todayPaper();
+    S.view({title:'旧版练习',kicker:'公开版',back:'papers',body:
       '<div class="stack papers">'+(today?'<section class="card"><p class="eyebrow">今日选卷 · '+esc(types[today.type])+'</p><h2>'+esc(today.title)+'</h2><p class="meta">'+esc(today.session)+' · '+esc(today.skills.join(' / '))+' · 建议 '+today.minutes+' 分钟</p>'+
-        S.link('papers/today',book(today).dates.includes(S.today())?'查看今日练习':'开始今日练习','primary')+'</section>':'')+
+        S.link('papers/legacy-today',book(today).dates.includes(S.today())?'查看今日练习':'开始今日练习','primary')+'</section>':'')+
       '<section class="stack"><div class="grid2">'+filtersFor('考试','track',tracks)+filtersFor('资料类型','type',types)+'</div>'+
       '<div data-paper-list>'+list()+'</div></section>'+offlinePractice()+'</div>'});
   }
@@ -170,7 +182,7 @@
   function detail(p) {
     active=p.id;
     const r=book(p);
-    const today=todayPaper()?.id===p.id;
+    const today=S.state.goal && todayPaper()?.id===p.id;
     const done=r.dates.includes(S.today());
     const offline=navigator.onLine===false;
     const audioZip = p.audioUrl?.endsWith('.zip');
@@ -192,9 +204,9 @@
       '<label class="field">答案草稿<textarea rows="3" data-paper-note="notes" placeholder="写题号和答案，或者写下你的译句">'+esc(r.notes)+'</textarea></label>'+
       '<label class="field">这次想记住什么<textarea rows="2" data-paper-note="mistake" placeholder="例如：我看漏了表示转折的 but">'+esc(r.mistake)+'</textarea></label>'+
       '<small class="meta">输入时自动保存在当前设备。</small></section>'+archiveView(r)+
-      '<div class="actions">'+button('done',done?'今日已记录':'记录本次练习','primary')+S.link('papers','返回选卷','secondary')+'</div>'+
+      '<div class="actions">'+button('done',done?'今日已记录':'记录本次练习','primary')+S.link('papers/legacy','返回旧版选卷','secondary')+'</div>'+
       '<p class="paper-status" role="status" data-paper-notice>'+(done?'今日练习已保存。':today?'完成今日练习后会记入今日计划。':'')+'</p></div></div></div>';
-    S.view({title:p.title,kicker:p.session+' · '+types[p.type],back:'papers',body,wide:true});
+    S.view({title:p.title,kicker:'旧版练习 · '+p.session+' · '+types[p.type],back:'papers/legacy',body,wide:true});
     syncClock(r);
   }
   function db() {
@@ -332,7 +344,7 @@
       if(p.checks?.length&&!r.graded){notice('请先完成并核对本页的答题卡。');return;}
       if(!p.checks?.length && !(r.notes.trim()||r.mistake.trim())){notice('写下一条答案或收获，就能保存这次练习。');return;}
       pause(r);r.finished=S.today();r.dates.push(r.finished);S.save();
-      if(todayPaper()?.id===p.id)S.complete('papers');
+      if(S.state.goal && todayPaper()?.id===p.id)S.complete('papers');
       el.textContent='今日已记录';syncClock(r);notice('已记录今天的练习，答案和复盘都保存在本机。');
     }
   });
@@ -340,8 +352,9 @@
   addEventListener('hashchange',()=>{if(!location.hash.startsWith('#/papers/') || !document.querySelector('[data-paper-current]')) stopClock();});
   S.register('papers',({id})=>{
     stopClock();
-    if(!id){catalog();return;}
-    const p=id==='today'?todayPaper():papers.find(paper=>paper.id===id);
-    if(p)detail(p);else catalog();
+    if(id==='legacy'){catalog();return;}
+    if(id==='legacy-today' && !S.state.goal){catalog();return;}
+    const p=id==='legacy-today'?todayPaper():papers.find(paper=>paper.id===id);
+    if(p)detail(p);else privateEntry();
   });
 })();

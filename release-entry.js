@@ -1,7 +1,7 @@
 (() => {
   // Set this to the approved, public HTTPS login page when it goes live.
   // This file is public. Only the empty string or a public login URL belongs here.
-  const publicLoginURL = '';
+  const publicLoginURL = 'https://fullstop-exams-w9kc62.olo1017.chatgpt.site/invite';
 
   function loginPage(value) {
     if (!value) return null;
@@ -21,23 +21,73 @@
   const status = document.getElementById('release-status');
   const summary = document.querySelector('.release-notice summary');
   const target = loginPage(publicLoginURL);
-  function describe() {
-    const available = Boolean(target && navigator.onLine);
-    link.hidden = !available;
-    if (available) link.href = target;
-    else link.removeAttribute('href');
-    if (!navigator.onLine) status.textContent = '当前离线，可继续使用旧版。联网后从这里查看新版。';
-    else status.textContent = available ? '新版已开放。' : '新版生日登录尚未开放。';
-    summary.textContent = target ? '保留原链接或桌面图标，今后仍从这里进入' : '保留原链接或桌面图标，新版上线后仍从这里进入';
-  }
-  describe();
-  window.addEventListener('online', describe);
-  window.addEventListener('offline', describe);
-
+  window.FullStopPaperService = Object.freeze({origin:target ? new URL(target).origin : ''});
+  let paperSurface, paperFrame;
   const desktop = document.getElementById('release-desktop');
   const mobile = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     || matchMedia('(hover: none) and (pointer: coarse)').matches;
-  if (!mobile && /^https?:$/.test(location.protocol)) desktop.before(desktop.content.cloneNode(true));
+  const local = !mobile && /^https?:$/.test(location.protocol) ? desktop.content.querySelector('a').href : null;
+  if (local) desktop.before(desktop.content.cloneNode(true));
   desktop.remove();
+
+  function paperLogin(value) {
+    if (!value) return null;
+    const url = new URL(value);
+    if (url.pathname === '/') url.pathname = '/invite';
+    url.searchParams.set('next', '/#/papers');
+    return url.href;
+  }
+  function showLink(element, href) {
+    element.hidden = !href;
+    if (href) element.href = href;
+    else element.removeAttribute('href');
+  }
+  function embeddedPapers(open) {
+    document.body.classList.toggle('public-papers-open',open);
+    if (!paperSurface && open) {
+      paperSurface=document.createElement('section');
+      paperSurface.className='shell public-paper-surface';
+      const bar=document.createElement('div');
+      bar.className='public-paper-toolbar';
+      const legacy=document.createElement('a');
+      legacy.className='text-link';legacy.href='#/papers/legacy';legacy.textContent='查看旧版练习';
+      bar.append(legacy);
+      paperFrame=document.createElement('iframe');
+      paperFrame.title='生日登录与已购真题';paperFrame.src='./member-papers/entry.html#/papers';
+      paperFrame.referrerPolicy='no-referrer';paperFrame.allow='autoplay';
+      paperFrame.addEventListener('load',()=>{if(paperSurface.hidden)paperFrame.contentWindow.EntryPaperShell?.suspend();});
+      paperSurface.append(bar,paperFrame);
+      document.querySelector('#academy').after(paperSurface);
+      return;
+    }
+    if (!paperSurface || paperSurface.hidden===!open) return;
+    paperSurface.hidden=!open;
+    if(open)paperFrame.contentWindow.EntryPaperShell?.resume();
+    else paperFrame.contentWindow.EntryPaperShell?.suspend();
+  }
+  function describe() {
+    const available = Boolean(target && navigator.onLine);
+    showLink(link, available && target);
+    if (!navigator.onLine) status.textContent = '当前离线，可继续使用旧版。联网后从这里查看新版。';
+    else status.textContent = available ? '新版已开放。' : '新版生日登录尚未开放。';
+    summary.textContent = target ? '保留原链接或桌面图标，今后仍从这里进入' : '保留原链接或桌面图标，新版上线后仍从这里进入';
+    const entry = document.querySelector('[data-owned-paper-entry]');
+    embeddedPapers(Boolean(entry && available));
+    document.querySelector('.release-notice').hidden = Boolean(entry);
+    if (entry) {
+      const localEntry = !available && local;
+      showLink(entry.querySelector('[data-open-owned]'), null);
+      showLink(entry.querySelector('[data-open-local-owned]'), localEntry && paperLogin(localEntry));
+      entry.querySelector('[data-paper-local-help]').hidden = !localEntry;
+      const access = entry.querySelector('[data-paper-access]');
+      if (!navigator.onLine) access.textContent = '当前离线。联网后从本页查看新版入口，也可以继续做旧版练习。';
+      else access.textContent = available ? '新版已开放。用登记过的生日登录后，会直接打开真题目录。' :
+        '外网入口尚未开放，已购真题目前仅在存放资料的电脑上可用。保留这个网址，上线后仍从这里进入。';
+    }
+  }
+  describe();
+  window.addEventListener('online', describe);
+  window.addEventListener('offline', describe);
+  document.addEventListener('fullstop-route-rendered', describe);
 })();

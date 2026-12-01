@@ -1,0 +1,47 @@
+.sheet {width:min(100%,54rem);margin-inline:auto;display:grid;gap:1.1rem;min-width:0}
+.sheet-nav {position:sticky;top:env(safe-area-inset-top,0px);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.6rem .85rem;background:var(--surface,#1e201b);border:1px solid var(--rule);border-radius:12px}
+.sheet-nav label {display:flex;align-items:center;gap:.65rem;min-width:0;font-size:.85rem}
+.sheet-nav select,.sheet-q select,.sheet-q input[type=text],.sheet-q textarea {box-sizing:border-box;border:1px solid var(--rule);border-radius:7px;background:var(--inset,#191b16);color:var(--text);padding:.55rem;font-family:inherit;font-size:max(16px,1rem)}
+.sheet-nav select {max-width:clamp(8rem,40vw,24rem);min-height:44px}
+.sheet-nav > span {flex:none;font-size:.8rem;color:var(--muted)}
+.sheet-shortcuts {display:none}
+.sheet-group {min-width:0;display:grid;gap:1.05rem;scroll-margin-top:5.5rem}
+.sheet-group h2,.sheet-group h3,.sheet-group p,.sheet-group fieldset {margin:0}
+.sheet-group h2 {margin-top:.2rem;font-size:clamp(1.25rem,3vw,1.8rem)}
+.sheet-media {min-width:0;min-height:1px;overflow-wrap:anywhere}
+.sheet-media img {display:block;max-width:100%;height:auto;margin:.35rem auto}
+.sheet-group audio {width:100%;min-width:0}
+.sheet-form,.sheet-result,.sheet-tools .stack {display:grid;gap:.75rem;min-width:0}
+.sheet-form,.sheet-result {padding-top:1rem;border-top:1px solid var(--rule)}
+.sheet-result {scroll-margin-top:5.5rem}
+.sheet-result[hidden] {display:none}
+.sheet-form [data-form-note]:empty {display:none}
+.sheet-answers {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.65rem}
+.sheet-q {min-width:0;box-sizing:border-box;padding:.5rem .65rem .65rem;border:1px solid var(--rule);border-radius:8px}
+.sheet-q legend,.sheet-q > b {font-weight:600;font-size:.85rem}
+.sheet-question-link {padding:.16rem .2rem;border:0;border-radius:.3rem;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.sheet-question-link span {margin-inline-start:.15rem;font-size:.8rem;color:var(--accent);white-space:nowrap}
+.sheet-question-link:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.sheet-q.written {display:grid;gap:.4rem;grid-column:1/-1}
+.sheet-q textarea,.sheet-q input[type=text] {width:100%;resize:vertical}
+.sheet-q.select-q {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.sheet-q select {min-height:44px}
+.sheet-choices {display:flex;gap:.35rem}
+.sheet-choices label {flex:1;position:relative;cursor:pointer}
+.sheet-choices input {opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.sheet-choices span {display:grid;place-items:center;min-height:44px;border-radius:6px;border:1px solid var(--rule)}
+.sheet-choices input:checked+span {background:var(--accent,#c9f77e);color:#182010;font-weight:700;border-color:transparent}
+.sheet-choices input:focus-visible+span {outline:2px solid currentColor;outline-offset:2px}
+.sheet-mark {font-weight:600}.sheet-corrections {margin:0;padding-inline-start:1.25rem;display:grid;gap:.5rem}
+.sheet-corrections p,.sheet-recovery {color:var(--muted);font-size:.92rem}
+.sheet-tools input {width:100%;min-width:0}.sheet-tools summary {font-weight:600;cursor:pointer}
+@media(max-width:430px){.sheet-nav{padding:.45rem .55rem}.sheet-group.card{padding:.85rem}.sheet-nav label{gap:.35rem}.sheet-choices{gap:.5rem}}
+@media(max-width:760px),(pointer:coarse){
+  .sheet-nav {flex-wrap:wrap;row-gap:.25rem}
+  .sheet-shortcuts {display:flex;flex:1 0 100%;gap:.35rem;border-top:1px solid var(--rule);padding-top:.2rem}
+  .sheet-shortcuts button {flex:1;min-height:44px;padding:.25rem;color:var(--text);background:transparent;border:0;border-radius:.4rem;font:inherit;font-size:.88rem}
+  .sheet-shortcuts button:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+  .sheet-shortcuts button:active {background:var(--inset)}
+  .sheet-shortcuts button:disabled {color:var(--muted);opacity:.55}
+  .sheet-question-link {min-height:44px}
+}

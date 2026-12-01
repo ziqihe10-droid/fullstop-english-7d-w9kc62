@@ -1,0 +1,12 @@
+html, body { max-width:100%; min-height:100%; margin:0; }
+body { padding:0 .15rem 2rem; }
+#paper-view { padding:.5rem 0; max-width:none; }
+.member-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.5rem 1rem; }
+#sync-note { color:var(--muted); font-size:.88rem; }
+.member-login { max-width:32rem; margin:.5rem auto; }
+.member-login input { width:100%; min-width:0; }
+.member-login p, .member-login h1 { margin:0; }
+.member-login [role="alert"]:empty { display:none; }
+.member-login [role="alert"] { color:var(--error); }
+.paper-heading { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin:.8rem 0; }
+.paper-heading h1 { font-size:clamp(1.5rem,4vw,2.2rem); margin:0; }

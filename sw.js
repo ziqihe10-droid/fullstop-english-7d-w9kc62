@@ -2,7 +2,7 @@
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
 const assetVersion = prefix + "academy-20261130-voice4";
-const version = prefix + "academy-20261201-stable-entry";
+const version = prefix + "academy-20261202-inline-papers";
 const page = new URL("index.html", scope).href;
 const releaseEntry = new URL("release-entry.js", scope).href;
 const resources = [
@@ -17,7 +17,7 @@ const resources = [
 const included = new Set(resources);
 // This release changes only these files. Reuse the previous complete asset cache
 // for unchanged audio, vocabulary and exercises, and populate it on fresh installs.
-const changed = new Set(["index.html", "study.html", "exam.html", "release-entry.js", "academy.css"]
+const changed = new Set(["index.html", "study.html", "exam.html", "release-entry.js", "academy.css", "academy.js", "papers-ui.js"]
   .map(path => new URL(path, scope).href));
 
 self.addEventListener("install", event => {

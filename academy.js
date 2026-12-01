@@ -174,7 +174,8 @@
     if(currentName==='basics'&&name!=='basics')window.fullstopStopLegacyAudio?.();
     currentName=name;
     root.hidden=false;classic.hidden=true;
-    if(!state.goal||name==='setup')onboarding();
+    const publicPaperRoute = name==='papers' && routes.has(name);
+    if(name==='setup'||(!state.goal&&!publicPaperRoute))onboarding();
     else if(name==='today')home();
     else if(name==='plan')planPage();
     else if(name==='basics'){root.hidden=true;classic.hidden=false;}
@@ -182,6 +183,7 @@
     else home();
     if(lastPath!==path){window.scrollTo(0,0);lastPath=path;}
     renderDay=today();
+    document.dispatchEvent(new Event('fullstop-route-rendered'));
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-ac]');if(!b||b.disabled)return;
