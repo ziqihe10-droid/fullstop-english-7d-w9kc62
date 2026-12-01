@@ -6,11 +6,14 @@
   font-size: .9rem;
   line-height: 1.6;
 }
-.release-notice details {
+.release-notice details, .release-line {
   max-width: 1280px;
   margin-inline: auto;
   padding-inline: var(--pad);
 }
+.release-line { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .85rem; padding-top: .45rem; }
+.release-line #release-status { padding: 0; margin: 0; color: var(--text); font-weight: 600; }
+.release-line #release-login { padding: .45rem .8rem; background: var(--accent); color: var(--bg); border-radius: 7px; font-weight: 700; text-decoration: none; }
 .release-notice summary {
   width: fit-content;
   padding-block: .65rem;
@@ -19,7 +22,7 @@
 }
 .release-notice p { margin: 0; padding-bottom: .7rem; }
 .release-notice a { color: var(--accent); text-underline-offset: .2em; }
-@media (max-width: 760px) { .release-notice details { padding-inline: 16px; } }
+@media (max-width: 760px) { .release-notice details, .release-line { padding-inline: 16px; } }
 .academy-shell a,.classic-return{text-decoration:none}
 .academy-content{padding:30px 0 36px;min-width:0;line-height:1.6}
 .academy-content>*{min-width:0}.academy-content p{overflow-wrap:break-word}.academy-content h1,.academy-content h2,.academy-content h3{line-height:1.25;letter-spacing:-.045em}

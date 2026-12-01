@@ -38,12 +38,17 @@
   <script src="./writing.js" defer></script>
   <script src="./offline-practice.js" defer></script>
   <script src="./boot.js" defer></script>
+  <script src="./release-entry.js" defer></script>
 </head>
 <body>
   <aside class="release-notice" aria-label="版本更新">
+    <div class="release-line">
+      <p id="release-status">新版生日登录尚未开放。</p>
+      <a id="release-login" hidden rel="noreferrer">进入新版 · 生日登录</a>
+    </div>
     <details>
-      <summary>当前是公开旧版 · 如何打开新版</summary>
-      <p>新版有生日登录和“课程”。手机需要单独的新版网址，请向分享人索取。原有学习进度仍可在这台设备的旧版中查看。</p>
+      <summary>保留原链接或桌面图标，新版上线后仍从这里进入</summary>
+      <p>本页是公开旧版。你可以继续学习，查看这台设备上保存的旧版进度。</p>
       <template id="release-desktop">
         <p>如果正在使用存放学习资料的那台电脑，可<a href="http://127.0.0.1:41873/">打开本机新版</a>。若打不开，双击桌面的“句点英语·备考版”快捷方式启动。</p>
       </template>
@@ -52,14 +57,6 @@
   <main id="academy"></main>
   <div id="classic-shell" hidden><a class="secondary classic-return" href="#/today">回备考首页</a><main id="app"></main></div>
   <script>
-    const desktopEntry = document.getElementById("release-desktop");
-    const mobileDevice = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-      || matchMedia("(hover: none) and (pointer: coarse)").matches;
-    if (!mobileDevice && /^https?:$/.test(location.protocol)) {
-      desktopEntry.before(desktopEntry.content.cloneNode(true));
-    }
-    desktopEntry.remove();
     if (/^https?:$/.test(location.protocol) && window.isSecureContext && "serviceWorker" in navigator) {
       const updatingVisit = Boolean(navigator.serviceWorker.controller);
       let refreshed = false;

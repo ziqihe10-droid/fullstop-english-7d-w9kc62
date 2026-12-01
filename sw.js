@@ -2,10 +2,11 @@
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
 const assetVersion = prefix + "academy-20261130-voice4";
-const version = prefix + "academy-20261201-update-notice";
+const version = prefix + "academy-20261201-stable-entry";
 const page = new URL("index.html", scope).href;
+const releaseEntry = new URL("release-entry.js", scope).href;
 const resources = [
-  "index.html", "study.html", "exam.html", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
+  "index.html", "study.html", "exam.html", "release-entry.js", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
   "lexicon.js", "voice-index.js", "voice-player.js", "grammar-bank.js", "grammar-ui.js",
   "cet-resources.js", "hubei-papers.js", "expanded-papers.js",
   "academy.js", "academy.css", "words.js", "word-audio.js", "words-ui.js", "words.css",
@@ -16,7 +17,7 @@ const resources = [
 const included = new Set(resources);
 // This release changes only these files. Reuse the previous complete asset cache
 // for unchanged audio, vocabulary and exercises, and populate it on fresh installs.
-const changed = new Set(["index.html", "study.html", "exam.html", "academy.css"]
+const changed = new Set(["index.html", "study.html", "exam.html", "release-entry.js", "academy.css"]
   .map(path => new URL(path, scope).href));
 
 self.addEventListener("install", event => {
@@ -70,6 +71,21 @@ self.addEventListener("fetch", event => {
   if (!included.has(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(changed.has(key) ? version : assetVersion);
+    if (key === releaseEntry) {
+      // The fixed learning link must see a newly enabled login on its next visit,
+      // even if the installed worker and the rest of the course did not change.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2400);
+      try {
+        const response = await fetch(releaseEntry, {cache:"no-cache", signal:controller.signal});
+        if (response.ok && /(?:java|ecma)script/i.test(response.headers.get("Content-Type") || "")) {
+          // Wait for the small response body as well as its headers before replacing the offline copy.
+          await response.clone().arrayBuffer();
+          await cache.put(key, response.clone()).catch(() => {});
+          return response;
+        }
+      } catch {} finally { clearTimeout(timeout); }
+    }
     const cached = await cache.match(key);
     if (!cached) return fetch(request);
     const range = request.headers.get("Range");
