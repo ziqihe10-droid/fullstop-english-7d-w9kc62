@@ -55,7 +55,7 @@
       legacy.className='text-link';legacy.href='#/papers/legacy';legacy.textContent='查看旧版练习';
       bar.append(legacy);
       paperFrame=document.createElement('iframe');
-      paperFrame.title='生日登录与已购真题';paperFrame.src='./member-papers/entry.html#/papers';
+      paperFrame.title='生日登录与已购真题';paperFrame.src='./member-papers/entry.html?v=connect2#/papers';
       paperFrame.referrerPolicy='no-referrer';paperFrame.allow='autoplay';
       paperFrame.addEventListener('load',()=>{if(paperSurface.hidden)paperFrame.contentWindow.EntryPaperShell?.suspend();});
       paperSurface.append(bar,paperFrame);
@@ -80,7 +80,10 @@
     else status.textContent = available ? '新版已开放。' : '新版生日登录尚未开放。';
     summary.textContent = target ? '保留原链接或桌面图标，今后仍从这里进入' : '保留原链接或桌面图标，新版上线后仍从这里进入';
     const entry = document.querySelector('[data-owned-paper-entry]');
-    embeddedPapers(Boolean(entry && available));
+    // Keep an already open birthday form (and any draft) alive if connectivity
+    // drops. A fresh visit that starts offline can still show the old exercises.
+    const keepOpen = target && paperSurface && !paperSurface.hidden;
+    embeddedPapers(Boolean(entry && (available || keepOpen)));
     document.querySelector('.release-notice').hidden = Boolean(entry);
     if (entry) {
       const localEntry = !available && local;

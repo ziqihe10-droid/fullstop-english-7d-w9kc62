@@ -86,7 +86,8 @@
     async function exchange(body) {
       if(!live())throw Error('会话已关闭');
       const ctl=new AbortController();active=ctl;
-      const deadline=setTimeout(()=>ctl.abort(),15000);
+      // A read can reconnect once after its per-attempt deadline in the shell.
+      const deadline=setTimeout(()=>ctl.abort(),body?15000:75000);
       try{
         const response=await request('/api/progress',{method:body?'POST':'GET',cache:'no-store',signal:ctl.signal,
           headers:{Accept:'application/json','X-Fullstop-Member':memberId,...(body?{'Content-Type':'application/json'}:{})},
