@@ -1,0 +1,23 @@
+:where(#member-gate, #member-workspace)[hidden], #member-gate [hidden] {display:none!important}
+html:has(#member-gate:not([hidden])) {color-scheme:dark;background:#10120f;color:#f2f3ed}
+body:has(#member-gate:not([hidden])) {margin:0}
+#member-gate {box-sizing:border-box;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:max(1.25rem,env(safe-area-inset-top)) 1.15rem max(1.25rem,env(safe-area-inset-bottom));background:#10120f;color:#f2f3ed;font:1rem/1.55 "Segoe UI","MiSans","PingFang SC","Microsoft YaHei",sans-serif}
+#member-gate .gate-card {box-sizing:border-box;width:min(100%,27rem);padding:clamp(1.3rem,5vw,2.4rem);border:1px solid #45483e;border-radius:1.25rem;background:#191c18}
+#member-gate .gate-brand {display:flex;align-items:center;gap:.65rem;font-weight:650;letter-spacing:.07em}
+#member-gate .gate-brand img {border-radius:.55rem}
+#member-gate h1 {font-size:clamp(2rem,8vw,2.75rem);letter-spacing:-.045em;color:#f2f3ed;line-height:1.15;margin:1.6rem 0 .8rem}
+#member-gate p {margin:.5rem 0;color:#bdc3b5}
+#member-gate [role=alert] {color:#ffb8a8}
+#member-gate [role=status]:empty,#member-gate [role=alert]:empty {display:none}
+#member-gate label {display:block;margin:1.25rem 0 .4rem;font-weight:600}
+#member-gate input {display:block;box-sizing:border-box;width:100%;min-height:3rem;background:#10120f;color:#f2f3ed;border:1px solid #656b5c;border-radius:.65rem;padding:.65rem .85rem;font:inherit}
+#member-gate button,#member-gate .gate-actions a {box-sizing:border-box;min-height:2.8rem;border-radius:.7rem;padding:.63rem .95rem;font:inherit;font-weight:650;cursor:pointer}
+#member-gate button {border:1px solid #626855;background:transparent;color:#f2f3ed}
+#member-gate #gate-submit {width:100%;margin:.9rem 0 .4rem;border-color:#c5fa78;background:#c5fa78;color:#142008}
+#member-gate button:disabled {opacity:.7;cursor:wait}
+#member-gate .gate-actions {display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+#member-gate .gate-actions a {display:inline-flex;align-items:center;padding-left:0;color:#c5fa78}
+#member-gate :focus-visible {outline:3px solid #c5fa78;outline-offset:3px}
+#gate-setup {margin-top:1rem;color:#bdc3b5}
+#gate-setup summary {cursor:pointer;color:#c5fa78}
+#gate-setup-form button {margin-top:.6rem}

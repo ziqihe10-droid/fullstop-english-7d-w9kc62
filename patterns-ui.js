@@ -9,7 +9,7 @@
   let reviewResult = null;
 
   function profile() {
-    const track = S.state.goal.track;
+    const track = S.state.goal?.track || 'cet4';
     const profiles = S.state.patterns.profiles || (S.state.patterns.profiles = {});
     return profiles[track] || (profiles[track] = {sessions:{}, history:{}, daily:{}, errors:{}});
   }
@@ -22,7 +22,7 @@
   function daily(p) {
     const day = S.today();
     if (!p.daily[day]) {
-      const pool = available(S.state.goal.track).slice();
+      const pool = available(S.state.goal?.track || 'cet4').slice();
       const selected = pool.find(item => !p.history[item.id]) ||
         pool.sort((a, b) => p.history[a.id].day.localeCompare(p.history[b.id].day))[0];
       p.daily[day] = {id:selected.id, done:false};
@@ -129,7 +129,7 @@
         '<div class="actions">'+button('next',run.pos+1===item.questions.length?'接着自己写一句':'下一题','primary')+'</div>')+
         '<details class="card pat-details"><summary>回看句型讲解</summary><p>'+esc(item.rule)+'</p><p lang="en">'+esc(item.example)+'</p><p>'+esc(item.translation)+'</p></details>';
     } else if (run.stage==='write') {
-      body=writingPanel(item,run,S.state.goal.track==='hubei'?'湖北专升本 · 独立作答':'翻译与改写 · 自评');
+      body=writingPanel(item,run,S.state.goal?.track==='hubei'?'湖北专升本 · 独立作答':'翻译与改写 · 自评');
     } else if (run.stage==='done') {
       body=finishedPanel(item,run)+explanation(item);
     } else {

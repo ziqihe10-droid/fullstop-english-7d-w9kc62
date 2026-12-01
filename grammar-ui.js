@@ -28,7 +28,8 @@
   let topic=null,index=null,review=false,reviewSubmitted=false;
   function profile(){
     const drills=S.state.patterns.drills||(S.state.patterns.drills={});
-    return drills[S.state.goal.track]||(drills[S.state.goal.track]={topics:{}});
+    const track=S.state.goal?.track || 'cet4';
+    return drills[track]||(drills[track]={topics:{}});
   }
   function planned(){
     return !!S.state.goal && S.tasksFor(S.state.goal,S.today()).includes('patterns');

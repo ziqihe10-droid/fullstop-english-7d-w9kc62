@@ -2,7 +2,9 @@
   'use strict';
   const course = window.COURSE;
   const app = document.getElementById('app');
-  const storageKey = 'fullstop-campus-v1';
+  const member=window.FULLSTOP_MEMBER;
+  if(!member||member!==window.MemberAppAPI?.memberId||member!==window.ProgressSync?.member)return;
+  const storageKey=window.ProgressSync.key('fullstop-campus-v1');
   const labels = {word:'情境记词', grammar:'语法拆句', listen:'听力练习', read:'短篇阅读', order:'动手组句', recall:'温故知新'};
   const exams=window.FULLSTOP_EXAMS;
   const receipts=[
@@ -27,11 +29,20 @@
   const itemFor = key => { const {unit,i}=resolveKey(key); return unit?.questions[i]; };
   const empty = () => ({ active:0, lessons:{}, mistakes:{} });
   let data = empty(), storageOK = true;
-  try {
+  function readProgress() {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved && typeof saved.lessons === 'object' && saved.lessons && typeof saved.mistakes === 'object' && saved.mistakes) data = Object.assign(empty(),saved);
-  } catch { storageOK = false; }
-  const save = () => { try { localStorage.setItem(storageKey,JSON.stringify(data)); } catch { storageOK=false; } };
+    return saved && typeof saved.lessons === 'object' && saved.lessons && typeof saved.mistakes === 'object' && saved.mistakes ? Object.assign(empty(),saved) : empty();
+  }
+  try {data=readProgress();} catch { storageOK = false; }
+  const save = () => {
+    try {
+      const serialized=JSON.stringify(data);
+      if(localStorage.getItem(storageKey)===serialized)return;
+      if(member&&window.ProgressSync?.saveClassic)window.ProgressSync.saveClassic(serialized);
+      else localStorage.setItem(storageKey,serialized);
+      window.dispatchEvent(new Event('fullstop-classic-saved'));
+    } catch {storageOK=false;}
+  };
   function lesson(d) {
     return data.lessons[d] || (data.lessons[d] = {pos:0, done:false, records:{}, draft:null});
   }
@@ -193,5 +204,20 @@
     }
   });
   window.fullstopStopLegacyAudio=stopSound;
+  window.addEventListener('fullstop-classic-restored',()=>{
+    try {data=readProgress();} catch {return;}
+    // Resume the authoritative lesson and draft without writing it back as a new edit.
+    if(screen==='study'&&run?.mode==='lesson'){
+      const d=resolveKey(run.keys[run.pos]).d,s=lesson(d);
+      if(s.done){finishLesson(d);return;}
+      if(Number.isInteger(s.pos)&&s.pos>=0&&s.pos<run.keys.length){
+        resetQuestion();run.pos=s.pos;
+        if(s.draft?.pos===s.pos){chosen=s.draft.chosen??null;hint=!!s.draft.hint;selection=s.draft.selection||[];}
+        renderQuestion();return;
+      }
+    }
+    if(screen==='study'&&run?.keys?.[run.pos]&&run.mode!=='lesson'){renderQuestion();return;}
+    if(screen==='review')review();else if(screen==='practice')practice();else showHome();
+  });
   showHome();
 })();

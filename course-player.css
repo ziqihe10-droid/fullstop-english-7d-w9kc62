@@ -1,0 +1,13 @@
+.course-area { min-width:0; }
+.course-area h2, .course-row strong, .course-row small { overflow-wrap:anywhere; }
+.course-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:3rem; }
+.course-row>span:first-child { min-width:0; }
+.course-row small { display:block; font-size:.9rem; line-height:1.5; color:var(--muted); }
+.course-lesson { min-width:0; }
+.course-video { display:block; width:100%; aspect-ratio:16/9; max-height:72vh; object-fit:contain; background:#090a09; border-radius:.45rem; }
+.course-stats { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.35rem .8rem; font-variant-numeric:tabular-nums; }
+.course-stats span:first-child { font-weight:650; }
+.course-stats span:last-child { color:var(--muted); }
+.course-lesson progress { width:100%; height:.55rem; accent-color:var(--accent); }
+.course-player-status:empty, .course-lesson [hidden], .course-lesson .actions:not(:has(button:not([hidden]))) { display:none; }
+.course-message { margin:0; }

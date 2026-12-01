@@ -6,69 +6,51 @@
   <meta name="theme-color" content="#10120f">
   <meta name="color-scheme" content="dark">
   <meta name="application-name" content="句点英语">
-  <meta name="description" content="句点英语备考。按考试日期安排单词、句型、真题和作文，每日任务与进度保存在本机。">
-  <title>句点英语 · 我的备考计划</title>
+  <meta name="referrer" content="no-referrer">
+  <script src="./device-enrollment.js?v=device1"></script>
+  <meta name="description" content="登录句点英语，查看个人学习进度和备考资料。">
+  <title>句点英语 · 生日登录</title>
   <link rel="icon" type="image/png" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./app.webmanifest">
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./academy.css">
-  <link rel="stylesheet" href="./words.css">
-  <link rel="stylesheet" href="./patterns.css">
-  <link rel="stylesheet" href="./papers.css">
-  <script src="./course.js" defer></script>
-  <script src="./exam.js" defer></script>
-  <script src="./app.js" defer></script>
-  <script src="./words.js" defer></script>
-  <script src="./lexicon.js" defer></script>
-  <script src="./word-audio.js" defer></script>
-  <script src="./voice-index.js" defer></script>
-  <script src="./voice-player.js" defer></script>
-  <script src="./patterns.js" defer></script>
-  <script src="./grammar-bank.js" defer></script>
-  <script src="./papers.js" defer></script>
-  <script src="./cet-resources.js" defer></script>
-  <script src="./hubei-papers.js" defer></script>
-  <script src="./expanded-papers.js" defer></script>
-  <script src="./academy.js" defer></script>
-  <script src="./words-ui.js" defer></script>
-  <script src="./patterns-ui.js" defer></script>
-  <script src="./grammar-ui.js" defer></script>
-  <script src="./papers-ui.js" defer></script>
-  <script src="./writing.js" defer></script>
-  <script src="./offline-practice.js" defer></script>
-  <script src="./boot.js" defer></script>
-  <script src="./release-entry.js" defer></script>
+  <link rel="stylesheet" href="./member-app-gate.css?v=device1">
+  <script src="./member-app-api.js?v=device1" defer></script>
+  <script src="./member-app-gate.js?v=device1" defer onerror="document.getElementById('gate-status').textContent='登录页面未能加载，请检查网络后刷新。';document.getElementById('gate-reload').hidden=false;"></script>
 </head>
 <body>
-  <aside class="release-notice" aria-label="版本更新">
-    <div class="release-line">
-      <p id="release-status">新版生日登录尚未开放。</p>
-      <a id="release-login" hidden>已购真题 · 生日登录</a>
-    </div>
-    <details>
-      <summary>保留原链接或桌面图标，新版上线后仍从这里进入</summary>
-      <p>本页是公开旧版。你可以继续学习，查看这台设备上保存的旧版进度。</p>
-      <p id="release-full-note" hidden>需要视频课程等新版功能，可<a id="release-full-app" rel="noreferrer">打开独立的新版应用</a>。</p>
-      <template id="release-desktop">
-        <p>如果正在使用存放学习资料的那台电脑，可<a href="http://127.0.0.1:41873/">打开本机新版</a>。若打不开，双击桌面的“句点英语·备考版”快捷方式启动。</p>
-      </template>
-    </details>
-  </aside>
-  <main id="academy"></main>
-  <div id="classic-shell" hidden><a class="secondary classic-return" href="#/today">回备考首页</a><main id="app"></main></div>
-  <script>
-    if (/^https?:$/.test(location.protocol) && window.isSecureContext && "serviceWorker" in navigator) {
-      const updatingVisit = Boolean(navigator.serviceWorker.controller);
-      let refreshed = false;
-      navigator.serviceWorker.addEventListener("controllerchange", function () {
-        if (updatingVisit && !refreshed) { refreshed = true; location.reload(); }
-      });
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("./sw.js").catch(function () {});
-      });
-    }
-  </script>
-  <noscript><p>请用手机自带浏览器打开，开启 JavaScript 后即可进入课程。</p></noscript>
+  <main id="member-gate" aria-labelledby="gate-heading">
+    <section class="gate-card">
+      <div class="gate-brand"><img src="./icon-192.png" width="34" height="34" alt="">句点英语</div>
+      <h1 id="gate-heading">生日登录</h1>
+      <form id="member-login" method="post" hidden>
+        <p id="gate-intro">登录后即可查看你的学习总览和备考资料。</p>
+        <label for="gate-birthday">登记过的生日（月日）</label>
+        <input id="gate-birthday" name="birthday" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="例如 3 月 8 日填 0308" required>
+        <button type="submit" id="gate-submit">登录并查看总览</button>
+      </form>
+      <p id="gate-status" role="status">正在打开学习入口…</p>
+      <p id="gate-error" role="alert"></p>
+      <div class="gate-actions">
+        <button id="gate-retry" type="button" hidden>重新连接</button>
+        <button id="gate-reload" type="button" hidden onclick="location.reload()">刷新页面</button>
+        <button id="gate-switch" type="button" hidden>退出并换人</button>
+      </div>
+      <details id="gate-setup" hidden>
+        <summary>用私人学习链接开通本机</summary>
+        <p>请用分享者发的私人学习链接打开一次，之后仍可点原图标。也可以把链接粘贴在这里。</p>
+        <form id="gate-setup-form" method="post">
+          <label for="gate-setup-url">私人学习链接</label>
+          <input id="gate-setup-url" type="password" autocomplete="off" spellcheck="false" required>
+          <button type="submit">在本机打开</button>
+          <p id="gate-setup-error" role="alert"></p>
+        </form>
+      </details>
+      <noscript><p>请启用 JavaScript 后重新打开生日登录页。</p></noscript>
+    </section>
+  </main>
+  <div id="member-workspace" hidden>
+    <main id="academy"></main>
+    <div id="classic-shell" hidden><a class="secondary classic-return" href="#/today">回备考首页</a><main id="app"></main></div>
+  </div>
 </body>
 </html>

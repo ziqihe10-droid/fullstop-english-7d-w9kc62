@@ -1,44 +1,79 @@
-/* Bump the version whenever the course or its assets change. */
-const scope = self.registration.scope;
-const prefix = "fullstop:" + new URL(scope).pathname + ":";
-const assetVersion = prefix + "academy-20261130-voice4";
-const version = prefix + "academy-20261202-original-paper-login";
-const page = new URL("index.html", scope).href;
-const releaseEntry = new URL("release-entry.js", scope).href;
-const resources = [
-  "index.html", "study.html", "exam.html", "release-entry.js", "style.css", "app.js", "course.js", "exam.js", "app.webmanifest",
-  "lexicon.js", "voice-index.js", "voice-player.js", "grammar-bank.js", "grammar-ui.js",
-  "cet-resources.js", "hubei-papers.js", "expanded-papers.js",
-  "academy.js", "academy.css", "words.js", "word-audio.js", "words-ui.js", "words.css",
-  "patterns.js", "patterns-ui.js", "patterns.css", "papers.js", "papers-ui.js", "papers.css", "writing.js", "offline-practice.js", "boot.js",
-  "punctuation.webp", "icon-192.png", "icon-512.png",
-  ...Array.from({ length: 7 }, (_, index) => "audio/day-" + (index + 1) + ".mp3")
-].map(path => new URL(path, scope).href);
-const included = new Set(resources);
-// This release changes only these files. Reuse the previous complete asset cache
-// for unchanged audio, vocabulary and exercises, and populate it on fresh installs.
-const changed = new Set(["index.html", "study.html", "exam.html", "release-entry.js", "academy.css", "academy.js", "papers-ui.js"]
-  .map(path => new URL(path, scope).href));
-
-self.addEventListener("install", event => {
-  event.waitUntil((async () => {
-    const assets = await caches.open(assetVersion);
-    const cachedUrls = new Set((await assets.keys()).map(request => request.url));
-    const missing = resources.filter(url => !changed.has(url) && !cachedUrls.has(url));
-    if (missing.length) await assets.addAll(missing.map(url => new Request(url, { cache: "reload" })));
-    const shell = await caches.open(version);
-    await shell.addAll(Array.from(changed, url => new Request(url, { cache: "reload" })));
+/* This worker caches the public sign-in page. Member documents and API responses go directly to the service. */
+const scope=self.registration.scope, prefix='fullstop:'+new URL(scope).pathname+':';
+const gateCache=prefix+'member-gate-2',appCache=prefix+'device-app-1',legacyAssets=prefix+'academy-20261130-voice4';
+const protocol='fullstop-member-gate-2';
+const url=name=>new URL(name,scope).href;
+const navigation=new Set(['index.html','study.html','exam.html'].map(url));
+const gateFiles=new Set(['device-enrollment.js','member-app-gate.js','member-app-api.js','member-app-gate.css'].map(url));
+// Fixed public program files only. The purchased library, encrypted books and
+// every account/API response take the ordinary network or enrolled-device path.
+const publicScripts=['course','exam','member-papers/entry-progress','progress-sync','member-app-legacy','app','words','lexicon','word-audio','voice-index','voice-player','patterns','grammar-bank','academy','words-ui','patterns-ui','grammar-ui','device-paper-library','private-papers','paper-sections','papers-ui','writing','offline-practice','settings','course-player','overview','paper-reader'];
+const publicStyles=['style','academy','words','patterns','papers','paper-reader','paper-sections','course-player','settings','overview'];
+const appFiles=new Set([...publicScripts.map(n=>n+'.js'),...publicStyles.map(n=>n+'.css')].map(url));
+const immutableAudio=new Set(Array.from({length:7},(_,i)=>url('audio/day-'+(i+1)+'.mp3')));
+self.addEventListener('message',event=>{
+  if(event.data===protocol)event.ports[0]?.postMessage(protocol);
+  if(event.data==='fullstop-opened-device-app')event.waitUntil((async()=>{
+    const cache=await caches.open(appCache);
+    await Promise.all([...appFiles].filter(address=>!address.endsWith('/paper-reader.js')).map(async address=>{
+      if(await cache.match(address))return;
+      try {
+        const response=await fetch(address+'?v=device1',{cache:'force-cache'});
+        if(response.ok)await cache.put(address,response);
+      }catch{}
+    }));
+  })());
+});
+self.addEventListener('install',event=>{
+  event.waitUntil((async()=>{
+    const cache=await caches.open(gateCache);
+    await Promise.all([...navigation,...gateFiles].map(async address=>{
+      const response=await fetch(address,{cache:'reload'});
+      if(!response.ok)throw Error('Sign-in page unavailable');
+      if(navigation.has(address)&&!(await response.clone().text()).includes('id="member-gate"'))throw Error('Previous entry page');
+      await cache.put(address,response);
+    }));
     await self.skipWaiting();
   })());
 });
-
-self.addEventListener("activate", event => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith(prefix) && name !== version && name !== assetVersion)
-      .map(name => caches.delete(name)));
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==gateCache&&k!==appCache&&k!==legacyAssets).map(k=>caches.delete(k)));
     await self.clients.claim();
   })());
+});
+self.addEventListener('fetch',event=>{
+  if(event.request.method!=='GET')return;
+  const key=new URL(event.request.url);key.search='';key.hash='';
+  const address=key.href===scope?url('index.html'):key.href;
+  if(navigation.has(address)||gateFiles.has(address)){
+    event.respondWith((async()=>{
+      const cache=await caches.open(gateCache);
+      // The cached page is a birthday gate even without connectivity.
+      const cached=await cache.match(address);
+      return cached||fetch(event.request);
+    })());return;
+  }
+  if(appFiles.has(address)){
+    event.respondWith((async()=>{
+      const cache=await caches.open(appCache);
+      const old=await cache.match(address);if(old)return old;
+      const res=await fetch(event.request);
+      if(res.ok)await cache.put(address,res.clone()).catch(()=>{});
+      return res;
+    })());return;
+  }
+  if(immutableAudio.has(address)){
+    event.respondWith((async()=>{
+      const cache=await caches.open(legacyAssets);
+      const cached=await cache.match(address);
+      if(!cached)return fetch(event.request);
+      const range=event.request.headers.get('Range');
+      if(range)return readAudioRange(cached,range);
+      return cached;
+    })());
+  }
 });
 
 async function readAudioRange(cached, range) {
@@ -60,35 +95,3 @@ async function readAudioRange(cached, range) {
     }
   });
 }
-
-self.addEventListener("fetch", event => {
-  const request = event.request;
-  if (request.method !== "GET") return;
-  const location = new URL(request.url);
-  location.search = "";
-  location.hash = "";
-  const key = location.href === scope ? page : location.href;
-  if (!included.has(key)) return;
-  event.respondWith((async () => {
-    const cache = await caches.open(changed.has(key) ? version : assetVersion);
-    if (key === releaseEntry) {
-      // The fixed learning link must see a newly enabled login on its next visit,
-      // even if the installed worker and the rest of the course did not change.
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2400);
-      try {
-        const response = await fetch(releaseEntry, {cache:"no-cache", signal:controller.signal});
-        if (response.ok && /(?:java|ecma)script/i.test(response.headers.get("Content-Type") || "")) {
-          // Wait for the small response body as well as its headers before replacing the offline copy.
-          await response.clone().arrayBuffer();
-          await cache.put(key, response.clone()).catch(() => {});
-          return response;
-        }
-      } catch {} finally { clearTimeout(timeout); }
-    }
-    const cached = await cache.match(key);
-    if (!cached) return fetch(request);
-    const range = request.headers.get("Range");
-    return range && location.pathname.endsWith(".mp3") ? readAudioRange(cached, range) : cached;
-  })());
-});
