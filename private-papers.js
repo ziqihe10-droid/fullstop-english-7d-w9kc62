@@ -123,7 +123,7 @@
       let data;
       try { data=await response.json(); } catch { throw problem('format','这个网址没有返回已购资料目录，请使用分享者给的在线链接。'); }
       if (!data || !Array.isArray(data.papers) || (data.courses!=null&&!Array.isArray(data.courses))) throw problem('format','资料目录格式有误。');
-      const value={papers:uniquely(data.papers.map(paper),p=>p.id),courses:[]};
+      const value={papers:uniquely(data.papers.map(paper),p=>p.id),courses:[],paperTextKey:data.paperTextKey};
       if(version!==revision) throw problem('expired','资料会话已更换，请重试。');
       library=value;
       return value;
@@ -225,5 +225,6 @@
       box.querySelector('[data-private-retry]')?.addEventListener('click',()=>renderCatalog({back}),{once:true});
     } finally { if(box?.isConnected) box.setAttribute('aria-busy','false'); }
   }
-  window.PrivatePapers={load,get,sections:key=>get(key)?.sections??[],clear,readPDF,audioStream,renderCatalog,inviteUrl};
+  window.PrivatePapers={load,get,sections:key=>get(key)?.sections??[],textKey:key=>get(key)?library.paperTextKey:null,
+    clear,readPDF,audioStream,renderCatalog,inviteUrl};
 })();

@@ -27,25 +27,38 @@
     return '<button type="button" class="sheet-question-link" data-sheet-ref="'+side+'" data-region="'+index+'" data-question-key="'+esc(q.number)+
       '" aria-label="查看'+esc(label)+action+'">'+esc(label)+' <span aria-hidden="true">'+action+' ↗</span></button>';
   }
-  function question(q,index,answers,section) {
+  function writtenQuestion(q,answers,section) {
     const id=String(q.number), label=titleFor(q), value=answers[id]??'';
     const title=questionTitle(q,section,'paper');
     const wrapper=title===esc(label)?'label':'div';
     const attr=' data-answer="'+esc(id)+'" aria-label="'+esc(label)+'"';
-    if (q.kind === 'choice') {
-      if (q.options.length>5 || q.options.some(x=>x.length>8)) {
-        return '<'+wrapper+' class="sheet-q select-q"><b>'+title+'</b><select'+attr+'><option value="">选择答案</option>'+
-          q.options.map(x=>'<option value="'+esc(x)+'"'+(value===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></'+wrapper+'>';
-      }
-      return '<fieldset class="sheet-q"><legend>'+title+'</legend><div class="sheet-choices">'+q.options.map(x=>
-        '<label><input type="radio" data-answer="'+esc(id)+'" name="q-'+index+'" value="'+esc(x)+'"'+
-        (value===x?' checked':'')+'><span>'+esc(x)+'</span></label>'
-      ).join('')+'</div></fieldset>';
-    }
-    const input = q.kind==='draft'
+    const input=q.kind==='draft'
       ? '<textarea rows="4"'+attr+'>'+esc(value)+'</textarea>'
       : '<input type="text"'+attr+' value="'+esc(value)+'" autocomplete="off" spellcheck="false">';
     return '<'+wrapper+' class="sheet-q written"><b>'+title+'</b>'+input+'</'+wrapper+'>';
+  }
+  function choicePanel(q,answers,section,sectionIndex) {
+    const value=answers[q.number]??'';
+    return '<fieldset class="sheet-q sheet-choice-panel"><legend>'+questionTitle(q,section,'paper')+'</legend>'+
+      '<div class="sheet-choices">'+q.options.map(option=>'<label><input type="radio" name="sheet-choice-'+sectionIndex+
+        '" data-answer="'+esc(q.number)+'" value="'+esc(option)+'"'+(value===option?' checked':'')+'><span>'+esc(option)+'</span></label>').join('')+
+      '</div></fieldset>';
+  }
+  function numberLabel(q,answer) {
+    return titleFor(q)+(answer?'，已选 '+answer:'，未答');
+  }
+  function answerCard(section,i,answers) {
+    const choices=section.questions.filter(q=>q.kind==='choice');
+    const written=section.questions.filter(q=>q.kind!=='choice').map(q=>writtenQuestion(q,answers,section)).join('');
+    if(!choices.length)return written;
+    const first=choices.find(q=>!answers[q.number])||choices[0];
+    const buttons=choices.map(q=>{
+      const value=answers[q.number]||'';
+      return '<button type="button" class="sheet-number" data-number="'+esc(q.number)+'" aria-pressed="'+(q===first)+
+        '" aria-label="'+esc(numberLabel(q,value))+'"><b>'+esc(q.number)+'</b><small aria-hidden="true">'+esc(value)+'</small></button>';
+    }).join('');
+    return '<div class="sheet-picker"><div class="sheet-numbers" role="group" aria-label="选择题号">'+buttons+'</div>'+
+      '<div data-current-choice>'+choicePanel(first,answers,section,i)+'</div></div>'+written;
   }
 
   function result(section,record) {
@@ -70,20 +83,83 @@
       (rows.length?'<ul class="sheet-corrections">'+rows.join('')+'</ul>':'')+guidance+media+empty;
   }
 
-  function block(section,i,saved) {
+  function block(section,i,saved,typed) {
     const record=saved[section.id]||{}, answers=record.answers||{};
-    const fields=section.questions.map((q,index)=>question(q,index,answers,section)).join('');
+    const fields=answerCard(section,i,answers);
     const form=fields ? '<form class="sheet-form"><h3>答题卡</h3><div class="sheet-answers">'+fields+
       '</div><p class="meta" role="status" data-form-note></p><div class="actions"><button type="submit" class="primary">交这道大题看解析</button></div></form>'+
       '<section class="sheet-result" tabindex="-1" aria-label="本大题解析"'+(record.graded?'':' hidden')+'>'+
       (record.graded?result(section,record):'')+'</section>':'<p class="meta">这部分资料供阅读。</p>';
     const sound=section.audioUrl?'<div class="stack" data-sheet-listening><div><button type="button" class="secondary" data-sheet-play>播放本题听力</button></div>'+
       '<audio controls hidden preload="none" aria-label="本大题听力"></audio><p class="meta" role="status" data-sheet-sound-note></p></div>':'';
+    const original='<div class="sheet-media" data-media="paper"></div>';
+    const prompt=typed ? '<div data-text-slot><p class="meta" role="status">正在读取题面文字…</p></div>'+
+      (section.url?'<details class="sheet-original"><summary>对照扫描原卷</summary>'+original+'</details>':'') : original;
     return '<article class="card sheet-group" data-group="'+i+'"><header><p class="eyebrow">第 '+(i+1)+' 大题</p><h2>'+esc(section.title)+
       '</h2></header>'+(section.note?'<p class="meta">'+esc(section.note)+'</p>':'')+
-      '<div class="sheet-media" data-media="paper"></div>'+sound+form+'</article>';
+      prompt+sound+form+'</article>';
   }
 
+  function fillText(host,lines,section,paper) {
+    const body=document.createElement('div');
+    body.dataset.paperText='';
+    body.dataset.paperId=paper.id;
+    body.dataset.track=paper.track;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='secondary paper-lookup-trigger';
+    button.dataset.paperLookup='';
+    button.textContent='查词';
+    body.append(button);
+    const numbers=new Set(section.questions.map(q=>String(q.number)));
+    for(const line of lines){
+      const p=document.createElement('p');
+      if(section.id==='banked' && /_+\d+_+/.test(line)){
+        let offset=0;
+        for(const match of line.matchAll(/_+(\d+)_+/g)){
+          p.append(line.slice(offset,match.index));
+          const blank=document.createElement('span');
+          blank.dataset.textNumber=match[1];
+          blank.className='sheet-blank';
+          blank.textContent=match[0];
+          p.append(blank);
+          offset=match.index+match[0].length;
+        }
+        p.append(line.slice(offset));
+      }else p.textContent=line;
+      p.lang=/[\u3400-\u9fff]/.test(line)?'zh-CN':'en';
+      const question=/^\s*(\d{1,2})[.．、)]\s*/.exec(line);
+      if(question && numbers.has(question[1])){
+        p.className='sheet-stem';
+        p.dataset.textNumber=question[1];
+      }else if(/^\s*[A-R][).．、]\s*/.test(line))p.className='sheet-option-text';
+      else if(/^(Part\s+[IVX]+\b|Section\s+[A-C]\b|Passage\s+(One|Two)\b)/i.test(line))p.className='sheet-text-heading';
+      else if(/^Directions?\s*[:：]/i.test(line))p.className='sheet-directions';
+      body.append(p);
+    }
+    host.replaceChildren(body);
+  }
+  async function loadText(ctx,paper) {
+    if(ctx.loadingText)return;
+    ctx.loadingText=true;
+    const slots=Array.from(ctx.root.querySelectorAll('[data-text-slot]')).filter(h=>!h.querySelector('[data-paper-text]'));
+    for(const host of slots)host.innerHTML='<p class="meta" role="status">正在读取题面文字…</p>';
+    let data;
+    try{data=await window.PaperText.load(paper.id,{signal:ctx.aborter.signal});}
+    catch{/* The answer card stays available while the student retries the text. */}
+    finally{ctx.loadingText=false;}
+    if(current!==ctx || !ctx.root.isConnected)return;
+    for(const host of slots){
+      const section=ctx.groups[Number(host.closest('[data-group]').dataset.group)];
+      const lines=data?.sections?.[section.id];
+      if(Array.isArray(lines)&&lines.length&&lines.every(line=>typeof line==='string'&&line.trim())){
+        fillText(host,lines,section,paper);
+      }else{
+        host.innerHTML='<p class="meta" role="status">暂时没有读到本大题的文字。</p>'+
+          '<button type="button" class="secondary" data-retry-text>重新读取文字</button>';
+      }
+    }
+  }
   function release(ctx,host) {
     ctx.observer?.unobserve(host);
     ctx.handles.get(host)?.destroy();
@@ -214,11 +290,12 @@
     const details=record.sectionStudy||={groups:{}}, saved=details.groups||={};
     const actionable=groups.filter(g=>g.questions.length);
     const summary=()=>actionable.filter(g=>saved[g.id]?.graded).length+' / '+actionable.length+' 已交';
+    const typed=window.PaperText?.supports ? window.PaperText.supports(paper.id) : /^owned-cet[46]-\d{6}-\d+$/.test(paper.id);
     S.view({title:paper.title,kicker:paper.session,back:'papers',body:'<div class="sheet" data-sheet><nav class="sheet-nav"><label>大题目录'+
       '<select aria-label="跳到大题" data-sheet-jump><option value="">选择大题</option>'+groups.map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+esc(s.title)+'</option>').join('')+
       '</select></label><span data-sheet-count>'+summary()+'</span><div class="sheet-shortcuts" role="group" aria-label="本大题定位">'+
       '<button type="button" data-sheet-to="paper">原题</button><button type="button" data-sheet-to="answers">答题卡</button>'+
-      '<button type="button" data-sheet-to="review" disabled>解析</button></div></nav>'+groups.map((g,i)=>block(g,i,saved)).join('')+'</div>'});
+      '<button type="button" data-sheet-to="review" disabled>解析</button></div></nav>'+groups.map((g,i)=>block(g,i,saved,typed)).join('')+'</div>'});
     const root=document.querySelector('[data-sheet]');
     const ctx={root,groups,hash:location.hash,aborter:new AbortController(),handles:new Map(),blobs:new Map(),regions:new WeakMap()};
     current=ctx;
@@ -229,7 +306,12 @@
         }
       },{rootMargin:'160px'});
     }
-    root.querySelectorAll('[data-media]').forEach(host=>watch(ctx,host));
+    for(const host of root.querySelectorAll('[data-media]')){
+      const disclosure=host.closest('details.sheet-original');
+      if(disclosure)disclosure.addEventListener('toggle',()=>{if(disclosure.open)attach(ctx,host);});
+      else watch(ctx,host);
+    }
+    if(typed)loadText(ctx,paper);
     const groupFor=el=>groups[Number(el.closest('[data-group]').dataset.group)];
     const nav=root.querySelector('.sheet-nav'), menu=nav.querySelector('[data-sheet-jump]'),articles=Array.from(root.querySelectorAll('[data-group]'));
     const answerButton=nav.querySelector('[data-sheet-to="answers"]'),reviewButton=nav.querySelector('[data-sheet-to="review"]');
@@ -277,6 +359,16 @@
       entry.answers||={};
       return entry;
     };
+    function selectQuestion(article,number,focus=false) {
+      const section=groupFor(article);
+      const q=section.questions.find(q=>q.kind==='choice' && String(q.number)===number);
+      if(!q)return;
+      const panel=article.querySelector('[data-current-choice]');
+      for(const b of article.querySelectorAll('[data-number]'))b.setAttribute('aria-pressed',String(b.dataset.number===number));
+      panel.innerHTML=choicePanel(q,saved[section.id]?.answers||{},section,article.dataset.group);
+      recentQuestions.set(article,panel);
+      if(focus)(panel.querySelector('input:checked')||panel.querySelector('input'))?.focus();
+    }
     function clearFeedback(pane) {
       const host=pane.querySelector('[data-media]');
       if (host) release(ctx,host);
@@ -289,6 +381,14 @@
       recentQuestions.set(article,input.closest('.sheet-q'));
       if (entry.answers[input.dataset.answer]===input.value) return;
       entry.answers[input.dataset.answer]=input.value;
+      if(input.type==='radio'){
+        const button=article.querySelector('.sheet-number[aria-pressed="true"]');
+        const q=groupFor(input).questions.find(q=>String(q.number)===input.dataset.answer);
+        if(button && q){
+          button.setAttribute('aria-label',numberLabel(q,input.value));
+          button.querySelector('small').textContent=input.value;
+        }
+      }
       article.querySelector('[data-form-note]').textContent='';
       if (entry.graded) {
         entry.graded=false;
@@ -307,11 +407,20 @@
       }
     });
     root.addEventListener('click',event=>{
+      if(event.target.closest('[data-retry-text]')){loadText(ctx,paper);return;}
+      const number=event.target.closest('[data-number]');
+      if(number){selectQuestion(number.closest('[data-group]'),number.dataset.number,event.detail===0);return;}
       const shortcut=event.target.closest('[data-sheet-to]');
       if(shortcut){jump(visibleArticle(),shortcut.dataset.sheetTo);return;}
       const ref=event.target.closest('[data-sheet-ref]');
       if(ref){
         const article=ref.closest('[data-group]'), side=ref.dataset.sheetRef==='review'?'answer':'paper', index=Number(ref.dataset.region);
+        if(side==='paper' && typed){
+          const body=article.querySelector('[data-paper-text]')||article.querySelector('[data-text-slot]');
+          const paragraph=Array.from(body.querySelectorAll('[data-text-number]')).find(p=>p.dataset.textNumber===ref.dataset.questionKey);
+          moveTo(article,paragraph||body);
+          return;
+        }
         const host=article.querySelector('[data-media="'+side+'"]');
         if(!host)return;
         const field=Array.from(article.querySelectorAll('[data-answer]')).find(el=>el.dataset.answer===ref.dataset.questionKey);
@@ -336,7 +445,8 @@
       const note=form.querySelector('[data-form-note]');
       if (missing) {
         note.textContent='请先完成'+titleFor(missing)+'。';
-        Array.from(form.querySelectorAll('[data-answer]')).find(x=>x.dataset.answer===String(missing.number))?.focus();
+        if(missing.kind==='choice')selectQuestion(article,String(missing.number),true);
+        else Array.from(form.querySelectorAll('[data-answer]')).find(x=>x.dataset.answer===String(missing.number))?.focus();
         return;
       }
       entry.graded=true;entry.date=S.today();

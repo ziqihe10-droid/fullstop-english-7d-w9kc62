@@ -1,21 +1,21 @@
 /* This worker caches the public sign-in page. Member documents and API responses go directly to the service. */
 const scope=self.registration.scope, prefix='fullstop:'+new URL(scope).pathname+':';
-const gateCache=prefix+'member-gate-5',appCache=prefix+'device-app-5',legacyAssets=prefix+'academy-20261130-voice4';
-const assetVersion='device3',protocol='fullstop-member-gate-4';
+const gateCache=prefix+'member-gate-6',appCache=prefix+'device-app-6',legacyAssets=prefix+'academy-20261130-voice4';
+const assetVersion='device6',protocol='fullstop-member-gate-6';
 const url=name=>new URL(name,scope).href;
 const navigation=new Set(['index.html','study.html','exam.html'].map(url));
 const gateFiles=new Set(['device-enrollment.js','member-app-gate.js','member-app-api.js','member-app-gate.css'].map(url));
 // Fixed public program files only. The purchased library, encrypted books and
 // every account/API response take the ordinary network or enrolled-device path.
-const publicScripts=['course','exam','member-papers/entry-progress','progress-sync','member-app-legacy','app','words','lexicon','word-audio','voice-index','voice-player','patterns','grammar-bank','academy','words-ui','patterns-ui','grammar-ui','device-paper-library','private-papers','paper-sections','papers-ui','writing','offline-practice','settings','course-player','overview','paper-reader'];
-const publicStyles=['style','academy','words','patterns','papers','paper-reader','paper-sections','course-player','settings','overview'];
+const publicScripts=['course','exam','member-papers/entry-progress','progress-sync','member-app-legacy','app','words','lexicon','word-audio','voice-index','voice-player','patterns','grammar-bank','academy','words-ui','patterns-ui','grammar-ui','device-paper-library','private-papers','paper-text','paper-dictionary','paper-sections','papers-ui','writing','offline-practice','settings','course-player','overview','paper-reader'];
+const publicStyles=['style','academy','words','patterns','papers','paper-reader','paper-sections','paper-dictionary','course-player','settings','overview'];
 const appFiles=new Set([...publicScripts.map(n=>n+'.js'),...publicStyles.map(n=>n+'.css')].map(url));
 const immutableAudio=new Set(Array.from({length:7},(_,i)=>url('audio/day-'+(i+1)+'.mp3')));
 const revisedFiles=new Map([[url('course-player.js'),'courses4'],[url('device-paper-library.js'),'library5'],[url('member-app-api.js'),'library5']]);
 const currentURL=address=>address+'?v='+(revisedFiles.get(address)||assetVersion);
 async function refreshOfflineFiles(){
   const cacheKeys=await caches.keys();
-  const previousAppCache=['device-app-4','device-app-3','device-app-2','device-app-1'].map(name=>prefix+name).find(name=>cacheKeys.includes(name));
+  const previousAppCache=['device-app-5','device-app-4','device-app-3','device-app-2','device-app-1'].map(name=>prefix+name).find(name=>cacheKeys.includes(name));
   if(!previousAppCache)return;
   const previous=await caches.open(previousAppCache),next=await caches.open(appCache);
   const remaining=[...appFiles];
@@ -38,7 +38,7 @@ async function refreshOfflineFiles(){
   await Promise.all(Array.from({length:4},refresh));
 }
 self.addEventListener('message',event=>{
-  if([protocol,'fullstop-member-gate-3','fullstop-member-gate-2'].includes(event.data))event.ports[0]?.postMessage(event.data);
+  if([protocol,'fullstop-member-gate-5','fullstop-member-gate-4','fullstop-member-gate-3','fullstop-member-gate-2'].includes(event.data))event.ports[0]?.postMessage(event.data);
   if(event.data==='fullstop-opened-device-app')event.waitUntil((async()=>{
     const cache=await caches.open(appCache);
     await Promise.all([...appFiles].filter(address=>!address.endsWith('/paper-reader.js')).map(async address=>{
