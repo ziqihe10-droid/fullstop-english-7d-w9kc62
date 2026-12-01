@@ -2,7 +2,7 @@
 const scope = self.registration.scope;
 const prefix = "fullstop:" + new URL(scope).pathname + ":";
 const assetVersion = prefix + "academy-20261130-voice4";
-const version = prefix + "academy-20261202-inline-papers";
+const version = prefix + "academy-20261202-original-paper-login";
 const page = new URL("index.html", scope).href;
 const releaseEntry = new URL("release-entry.js", scope).href;
 const resources = [

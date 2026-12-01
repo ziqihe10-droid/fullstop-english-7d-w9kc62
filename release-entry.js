@@ -18,6 +18,7 @@
   }
 
   const link = document.getElementById('release-login');
+  const fullNote = document.getElementById('release-full-note');
   const status = document.getElementById('release-status');
   const summary = document.querySelector('.release-notice summary');
   const target = loginPage(publicLoginURL);
@@ -68,7 +69,13 @@
   }
   function describe() {
     const available = Boolean(target && navigator.onLine);
-    showLink(link, available && target);
+    link.textContent = '已购真题 · 生日登录';
+    showLink(link, available && './exam.html#/papers');
+    // An installed worker can load this fresh script before it updates the HTML.
+    if (fullNote) {
+      fullNote.hidden = !available;
+      showLink(document.getElementById('release-full-app'), available && target);
+    }
     if (!navigator.onLine) status.textContent = '当前离线，可继续使用旧版。联网后从这里查看新版。';
     else status.textContent = available ? '新版已开放。' : '新版生日登录尚未开放。';
     summary.textContent = target ? '保留原链接或桌面图标，今后仍从这里进入' : '保留原链接或桌面图标，新版上线后仍从这里进入';
