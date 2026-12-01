@@ -52,13 +52,24 @@
     const progress = progressStore();
     return course.lessons.map(l => {
       const s = summary(progress[stableKey(course,l)],l.duration);
-      const detail = [s.duration ? time(s.duration) : '', s.percent ? '已看 '+s.percent+'%' : '', s.last ? '上次 '+time(s.last) : ''].filter(Boolean).join(' · ');
+      const detail = [l.sourceKind==='folder' ? '网盘目录' : '', s.duration ? time(s.duration) : '', s.percent ? '已看 '+s.percent+'%' : '', s.last ? '上次 '+time(s.last) : ''].filter(Boolean).join(' · ');
       return row(urlFor(course.track,course.teacher,course.id,l.id), l.title, detail);
     }).join('');
   }
-  function row(route, label, note) {
-    return '<a class="entry course-row" href="#/'+S.esc(route)+'"><span><strong>'+S.esc(label)+'</strong>'+
+  function row(route, label, note, target='') {
+    const link=target?'href="'+S.esc(target)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"':'href="#/'+S.esc(route)+'"';
+    return '<a class="entry course-row" '+link+'><span><strong>'+S.esc(label)+'</strong>'+
       (note?'<small>'+S.esc(note)+'</small>':'')+'</span><span aria-hidden="true">›</span></a>';
+  }
+  function seriesLink(course) {
+    const [first]=course.lessons;
+    return course.lessons.length===1 && first.sourceKind==='folder' ? shareURL(first.baiduUrl) : '';
+  }
+  function courseRow(course) {
+    const route=urlFor(course.track,course.teacher,course.id);
+    const link=seriesLink(course);
+    if(link)return row(route,course.title,'整套课程 · 打开百度网盘',link);
+    return row(route,course.title,course.lessons.length+(course.lessons.some(l=>l.sourceKind==='folder')?' 个学习单元':' 个课时'));
   }
   function screen(title,back,body,kicker) {
     S.view({title,back:back||'today',kicker:kicker||'课程',body:'<div class="stack course-area">'+body+'</div>'});
@@ -94,8 +105,9 @@
     const previous=summary(store[key],lesson.duration), src=mediaURL(lesson.url);
     if (!src) {
       const link=shareURL(lesson.baiduUrl),duration=seconds(lesson.duration);
+      const folder=lesson.sourceKind==='folder';
       const source=link
-        ? '<a class="primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+S.esc(link)+'">在百度网盘观看</a><p class="meta">播放位置请在网盘播放器中查看。</p>'
+        ? '<a class="primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+S.esc(link)+'">'+(folder?'打开网盘目录':'在百度网盘观看')+'</a><p class="meta">'+(folder?'进入目录后，点选要看的课时。':'播放位置请在网盘播放器中查看。')+'</p>'
         : '<p role="status" data-course-source-state="pending">这节课的播放链接待添加。</p>';
       screen(lesson.title,back,'<section class="card stack">'+(duration?'<p class="meta">课时时长 '+time(duration)+'</p>':'')+source+'</section>',course.teacher+' · '+course.title);
       return;
@@ -189,22 +201,28 @@
     const track=query.get('track'),teacher=query.get('teacher'),id=query.get('course'),lessonId=query.get('lesson');
     const available=courses.filter(c=>c && Object.hasOwn(levels,c.track) && typeof c.teacher==='string' && c.teacher && typeof c.title==='string' && c.title && typeof c.id==='string' && c.id && Array.isArray(c.lessons))
       .map(c=>({...c,lessons:c.lessons.filter(l=>l && typeof l.id==='string' && l.id && typeof l.title==='string' && l.title)}));
+    function menuFor(level){
+      const all=available.filter(c=>c.track===level);
+      const playable=all.filter(c=>c.lessons.some(l=>shareURL(l.baiduUrl)||mediaURL(l.url)));
+      return playable.length?playable:all;
+    }
     if(!Object.hasOwn(levels,track)){
-      const list=Object.entries(levels).map(([k,label])=>{const n=available.filter(c=>c.track===k).length;return row(urlFor(k),label+'课程',n?n+' 门课程':'待录入');}).join('');
+      const list=Object.entries(levels).map(([k,label])=>{const n=menuFor(k).length;return row(urlFor(k),label+'课程',n?n+' 门课程':'待录入');}).join('');
       screen('我的网课','today',(available.length?'':hint('课程库待录入。已购买的课程整理好后会出现在这里。'))+'<div class="catalog">'+list+'</div>');return;
     }
-    const pool=available.filter(c=>c.track===track), teachers=[...new Set(pool.map(c=>c.teacher))];
+    const pool=menuFor(track), teachers=[...new Set(pool.map(c=>c.teacher))];
     if(!teacher){
       screen(levels[track]+'课程',urlFor(),teachers.length?'<h2>选择老师</h2><div class="catalog">'+teachers.map(t=>row(urlFor(track,t),t,pool.filter(c=>c.teacher===t).length+' 门课程')).join('')+'</div>':hint('这个考试方向的课程待录入。'));return;
     }
     const mine=pool.filter(c=>c.teacher===teacher), teacherRoute=urlFor(track,teacher);
     if(!id){
-      screen(teacher,urlFor(track),mine.length?'<h2>选择课程</h2><div class="catalog">'+mine.map(c=>row(urlFor(track,teacher,c.id),c.title,c.lessons.length+' 个课时')).join('')+'</div>':hint('当前课程库里没有这位老师的课程。'),levels[track]+'课程');return;
+      screen(teacher,urlFor(track),mine.length?'<h2>选择课程</h2><div class="catalog">'+mine.map(courseRow).join('')+'</div>':hint('当前课程库里没有这位老师的课程。'),levels[track]+'课程');return;
     }
-    const course=mine.find(c=>c.id===id);
+    const course=available.find(c=>c.track===track && c.teacher===teacher && c.id===id);
     if(!course){screen('课程未找到',teacherRoute,hint('本课程当前未收录，返回可查看这个老师的其他课程。'));return;}
+    if(!lessonId && seriesLink(course)){watch(course,course.lessons[0],teacherRoute);return;}
     const back=urlFor(track,teacher,course.id);
-    if(!lessonId){screen(course.title,teacherRoute,course.lessons.length?'<h2>选择课时</h2><div class="catalog">'+lessonRows(course)+'</div>':hint('本课程的课时待录入。'),levels[track]+' · '+teacher);return;}
+    if(!lessonId){screen(course.title,teacherRoute,course.lessons.length?'<h2>'+(course.lessons.some(l=>l.sourceKind==='folder')?'选择学习单元':'选择课时')+'</h2><div class="catalog">'+lessonRows(course)+'</div>':hint('本课程的课时待录入。'),levels[track]+' · '+teacher);return;}
     const lesson=course.lessons.find(l=>l.id===lessonId);
     if(lesson)watch(course,lesson,back);
     else screen('课时未找到',back,hint('本课时当前未收录，返回可查看其他课时。'));

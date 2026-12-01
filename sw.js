@@ -1,6 +1,6 @@
 /* This worker caches the public sign-in page. Member documents and API responses go directly to the service. */
 const scope=self.registration.scope, prefix='fullstop:'+new URL(scope).pathname+':';
-const gateCache=prefix+'member-gate-4',appCache=prefix+'device-app-3',legacyAssets=prefix+'academy-20261130-voice4';
+const gateCache=prefix+'member-gate-4',appCache=prefix+'device-app-4',legacyAssets=prefix+'academy-20261130-voice4';
 const assetVersion='device3',protocol='fullstop-member-gate-4';
 const url=name=>new URL(name,scope).href;
 const navigation=new Set(['index.html','study.html','exam.html'].map(url));
@@ -11,10 +11,10 @@ const publicScripts=['course','exam','member-papers/entry-progress','progress-sy
 const publicStyles=['style','academy','words','patterns','papers','paper-reader','paper-sections','course-player','settings','overview'];
 const appFiles=new Set([...publicScripts.map(n=>n+'.js'),...publicStyles.map(n=>n+'.css')].map(url));
 const immutableAudio=new Set(Array.from({length:7},(_,i)=>url('audio/day-'+(i+1)+'.mp3')));
-const currentURL=address=>address+'?v='+assetVersion;
+const currentURL=address=>address+'?v='+(address===url('course-player.js')?'courses4':assetVersion);
 async function refreshOfflineFiles(){
   const cacheKeys=await caches.keys();
-  const previousAppCache=['device-app-2','device-app-1'].map(name=>prefix+name).find(name=>cacheKeys.includes(name));
+  const previousAppCache=['device-app-3','device-app-2','device-app-1'].map(name=>prefix+name).find(name=>cacheKeys.includes(name));
   if(!previousAppCache)return;
   const previous=await caches.open(previousAppCache),next=await caches.open(appCache);
   const remaining=[...appFiles];
