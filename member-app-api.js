@@ -111,7 +111,7 @@
         const library=window.DevicePaperLibrary;
         if(typeof library?.request!=='function'){
           lifetime.done();
-          return endpoint==='/api/library'?local({mode:'device',papers:[],courses:[]}):local({mode:'device',error:'本机暂未提供这份资料。'},404);
+          return endpoint==='/api/library'?local({mode:'device',error:'本机资料模块暂未就绪，请重新打开学习页。'},503):local({mode:'device',error:'本机暂未提供这份资料。'},404);
         }
         const r=await library.request(endpoint,{method,headers,body:options.body,signal:lifetime.signal,memberId:owner.memberId});
         if(owner!==current||lifetime.signal.aborted)throw new DOMException('学习账号已更换。','AbortError');

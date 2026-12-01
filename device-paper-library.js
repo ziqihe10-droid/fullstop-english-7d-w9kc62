@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const directory=new URL('./books/v1/',location.href);
-  let generation=0, pendingIndex, indexController, audio;
+  let generation=0, pendingIndex, indexController, cachedIndex, indexETag, audio;
   function clearAudio(){
     if(audio)URL.revokeObjectURL(audio.url);
     audio=null;
@@ -11,6 +11,8 @@
     indexController?.abort();
     indexController=null;
     pendingIndex=null;
+    cachedIndex=null;
+    indexETag=null;
     clearAudio();
   }
   window.addEventListener('fullstop-account-closing',clear);
@@ -20,15 +22,39 @@
   function authorized(id,version){
     return version===generation && id && window.MemberAppAPI?.mode==='device' && window.MemberAppAPI.memberId===id;
   }
-  async function decrypt(name,key,signal){
+  function download(name,signal,headers){
     if(name!=='index'&&!/^[a-f0-9]{64}$/.test(name))throw Error('资料名称无效。');
-    const target=new URL(name+'.bin',directory);
-    const reply=await fetch(target,{signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+    const target=new URL(name==='index'?'index.bin?v=series1':name+'.bin',directory);
+    return fetch(target,{signal,headers,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+  }
+  async function decrypt(reply,name,key){
     if(!reply.ok)throw Error('暂时无法读取这份试卷，请联网后重试。');
     const bytes=new Uint8Array(await reply.arrayBuffer());
     if(bytes.length<29)throw Error('试卷下载不完整。');
     return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),
       additionalData:new TextEncoder().encode('fullstop-books/v1/'+name)},key,bytes.subarray(12));
+  }
+  function libraryIndex(key,version,revalidate){
+    if(pendingIndex)return pendingIndex;
+    if(cachedIndex && (!revalidate || navigator.onLine===false))return cachedIndex;
+    const control=indexController=new AbortController();
+    const timeout=setTimeout(()=>control.abort(),60000);
+    // A cancelled course or paper view must not cancel the index another view is awaiting.
+    const task=download('index',control.signal,indexETag?{'If-None-Match':indexETag}:{}).then(async reply=>{
+      if(reply.status===304 && cachedIndex)return cachedIndex;
+      const index=JSON.parse(new TextDecoder().decode(await decrypt(reply,'index',key)));
+      if(index.version!==1||!index.entries||!Array.isArray(index.catalog?.papers))throw Error('试卷目录无效。');
+      if(version===generation){
+        cachedIndex=index;
+        indexETag=reply.headers.get('ETag');
+      }
+      return index;
+    }).finally(()=>{
+      clearTimeout(timeout);
+      if(indexController===control){pendingIndex=null;indexController=null;}
+    });
+    pendingIndex=task;
+    return task;
   }
   async function request(path,{method='GET',headers={},body,signal,memberId}={}){
     const version=generation;
@@ -36,23 +62,7 @@
     try {
       const key=await window.DeviceEnrollment.contentKey();
       if(!key||!authorized(memberId,version))return note(401,'请重新输入生日。');
-      // A request for one sheet may be cancelled while a second sheet still needs the same index.
-      if(!pendingIndex){
-        const control=new AbortController();
-        indexController=control;
-        const timeout=setTimeout(()=>control.abort(),60000);
-        const task=decrypt('index',key,control.signal).then(bytes=>{
-          const index=JSON.parse(new TextDecoder().decode(bytes));
-          if(index.version!==1||!index.entries||!Array.isArray(index.catalog?.papers))throw Error('试卷目录无效。');
-          return index;
-        }).finally(()=>{
-          clearTimeout(timeout);
-          if(indexController===control)indexController=null;
-        });
-        pendingIndex=task;
-        task.catch(()=>{if(pendingIndex===task)pendingIndex=null;});
-      }
-      const {catalog,entries}=await pendingIndex;
+      const {catalog,entries}=await libraryIndex(key,version,path==='/api/library'&&method==='GET');
       if(!authorized(memberId,version))return note(401,'账号已更换。');
       if(signal?.aborted)throw new DOMException('已取消','AbortError');
       if(path==='/api/library'&&method==='GET')return Response.json(catalog,{headers:{'Cache-Control':'no-store'}});
@@ -65,7 +75,7 @@
       if(sound&&audio?.source===source && audio.member===memberId)return Response.json({url:audio.url});
       const meta={'Cache-Control':'no-store','Content-Type':item.type,'Content-Length':String(item.bytes),'Accept-Ranges':'bytes'};
       if(method==='HEAD')return new Response(null,{headers:meta});
-      const bytes=await decrypt(item.name,key,signal);
+      const bytes=await decrypt(await download(item.name,signal),item.name,key);
       if(signal?.aborted)throw new DOMException('已取消','AbortError');
       if(!authorized(memberId,version))return note(401,'账号已更换。');
       if(bytes.byteLength!==item.bytes)throw Error('试卷长度校验失败。');
