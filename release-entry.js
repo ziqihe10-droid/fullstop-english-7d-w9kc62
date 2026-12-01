@@ -28,7 +28,7 @@
     else link.removeAttribute('href');
     if (!navigator.onLine) status.textContent = '当前离线，可继续使用旧版。联网后从这里查看新版。';
     else status.textContent = available ? '新版已开放。' : '新版生日登录尚未开放。';
-    summary.textContent = available ? '保留原链接或桌面图标，今后仍从这里进入' : '保留原链接或桌面图标，新版上线后仍从这里进入';
+    summary.textContent = target ? '保留原链接或桌面图标，今后仍从这里进入' : '保留原链接或桌面图标，新版上线后仍从这里进入';
   }
   describe();
   window.addEventListener('online', describe);
