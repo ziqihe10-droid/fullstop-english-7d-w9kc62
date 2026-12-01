@@ -80,10 +80,26 @@
       return url.origin===origin && /^\/api\/media\/assets\/[0-9a-f]{64}\.(mp4|m4v|webm|mp3|m4a|wav|ogg|opus)$/.test(url.pathname) && !url.username && !url.password && !url.search && !url.hash ? url.href : '';
     } catch { return ''; }
   }
+  function shareURL(value) {
+    if(!value)return '';
+    try {
+      const url=new URL(value);
+      if(url.protocol!=='https:' || !['pan.baidu.com','yun.baidu.com'].includes(url.hostname) ||
+          url.username || url.password || url.port || url.hash)return '';
+      return /^\/s\/[\w-]+$/.test(url.pathname) || (url.pathname==='/share/init' && url.searchParams.has('surl')) ? url.href : '';
+    } catch {return '';}
+  }
   function watch(course,lesson,back) {
     const key=stableKey(course,lesson), store=progressStore();
     const previous=summary(store[key],lesson.duration), src=mediaURL(lesson.url);
-    if (!src) { screen(lesson.title,back,hint('本课时的视频待录入。'),course.title); return; }
+    if (!src) {
+      const link=shareURL(lesson.baiduUrl),duration=seconds(lesson.duration);
+      const source=link
+        ? '<a class="primary" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+S.esc(link)+'">在百度网盘观看</a><p class="meta">播放位置请在网盘播放器中查看。</p>'
+        : '<p role="status" data-course-source-state="pending">这节课的播放链接待添加。</p>';
+      screen(lesson.title,back,'<section class="card stack">'+(duration?'<p class="meta">课时时长 '+time(duration)+'</p>':'')+source+'</section>',course.teacher+' · '+course.title);
+      return;
+    }
     const startHint=previous.last?'上次停在 '+time(previous.last)+'，播放后从这里继续。':'';
     screen(lesson.title,back,'<section class="card stack course-lesson"><video class="course-video" data-course-video controls playsinline webkit-playsinline crossorigin="anonymous" preload="none" aria-label="'+S.esc(lesson.title)+'"></video>'+
       '<div class="course-stats"><span data-course-percent></span><span data-course-place></span></div>'+
