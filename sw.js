@@ -1,7 +1,7 @@
 /* This worker caches the public sign-in page. Member documents and API responses go directly to the service. */
 const scope=self.registration.scope, prefix='fullstop:'+new URL(scope).pathname+':';
-const gateCache=prefix+'member-gate-3',appCache=prefix+'device-app-2',previousAppCache=prefix+'device-app-1',legacyAssets=prefix+'academy-20261130-voice4';
-const assetVersion='device2',protocol='fullstop-member-gate-3';
+const gateCache=prefix+'member-gate-4',appCache=prefix+'device-app-3',legacyAssets=prefix+'academy-20261130-voice4';
+const assetVersion='device3',protocol='fullstop-member-gate-4';
 const url=name=>new URL(name,scope).href;
 const navigation=new Set(['index.html','study.html','exam.html'].map(url));
 const gateFiles=new Set(['device-enrollment.js','member-app-gate.js','member-app-api.js','member-app-gate.css'].map(url));
@@ -13,7 +13,9 @@ const appFiles=new Set([...publicScripts.map(n=>n+'.js'),...publicStyles.map(n=>
 const immutableAudio=new Set(Array.from({length:7},(_,i)=>url('audio/day-'+(i+1)+'.mp3')));
 const currentURL=address=>address+'?v='+assetVersion;
 async function refreshOfflineFiles(){
-  if(!(await caches.keys()).includes(previousAppCache))return;
+  const cacheKeys=await caches.keys();
+  const previousAppCache=['device-app-2','device-app-1'].map(name=>prefix+name).find(name=>cacheKeys.includes(name));
+  if(!previousAppCache)return;
   const previous=await caches.open(previousAppCache),next=await caches.open(appCache);
   const remaining=[...appFiles];
   async function refresh(){
@@ -35,7 +37,7 @@ async function refreshOfflineFiles(){
   await Promise.all(Array.from({length:4},refresh));
 }
 self.addEventListener('message',event=>{
-  if(event.data===protocol || event.data==='fullstop-member-gate-2')event.ports[0]?.postMessage(event.data);
+  if([protocol,'fullstop-member-gate-3','fullstop-member-gate-2'].includes(event.data))event.ports[0]?.postMessage(event.data);
   if(event.data==='fullstop-opened-device-app')event.waitUntil((async()=>{
     const cache=await caches.open(appCache);
     await Promise.all([...appFiles].filter(address=>!address.endsWith('/paper-reader.js')).map(async address=>{
@@ -83,7 +85,7 @@ self.addEventListener('fetch',event=>{
     event.respondWith((async()=>{
       const cache=await caches.open(appCache);
       const old=await cache.match(address);if(old)return old;
-      // A previous tab may still request ?v=device1 while the new worker is active.
+      // Older tabs can still request an earlier version while this worker is active.
       const res=await fetch(currentURL(address));
       if(res.ok)await cache.put(address,res.clone()).catch(()=>{});
       return res;

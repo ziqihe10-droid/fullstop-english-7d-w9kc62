@@ -5,7 +5,7 @@
   const gate=id('member-gate'),workspace=id('member-workspace'),form=id('member-login'),field=id('gate-birthday');
   const submit=id('gate-submit'),note=id('gate-status'),error=id('gate-error'),retry=id('gate-retry');
   const reload=id('gate-reload'),switchUser=id('gate-switch'),api=window.MemberAppAPI;
-  const version='device2',workerProtocol='fullstop-member-gate-3';
+  const version='device3',workerProtocol='fullstop-member-gate-4';
   const styles=['style','academy','words','patterns','papers','paper-reader','paper-sections','course-player','settings','overview'];
   const scripts=['course','exam','member-papers/entry-progress','progress-sync','member-app-legacy','app','words','lexicon','word-audio',
     'voice-index','voice-player','patterns','grammar-bank','academy','words-ui','patterns-ui','grammar-ui',

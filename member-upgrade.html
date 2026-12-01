@@ -24,8 +24,8 @@
         return new Promise(resolve=>{
           const finish=valid=>{clearTimeout(t);pipe.port1.close();resolve(valid);};
           const t=setTimeout(()=>finish(false),240);
-          pipe.port1.onmessage=e=>finish(e.data==='fullstop-member-gate-3');
-          try{sw.controller.postMessage('fullstop-member-gate-3',[pipe.port2]);}catch{finish(false);}
+          pipe.port1.onmessage=e=>finish(e.data==='fullstop-member-gate-4');
+          try{sw.controller.postMessage('fullstop-member-gate-4',[pipe.port2]);}catch{finish(false);}
         });
       }
       document.addEventListener('DOMContentLoaded',async()=>{
@@ -60,8 +60,8 @@
       });
     })();
   </script>
-  <script src="./device-enrollment.js?v=device2"></script>
-  <link rel="stylesheet" href="./member-app-gate.css?v=device2">
+  <script src="./device-enrollment.js?v=device3"></script>
+  <link rel="stylesheet" href="./member-app-gate.css?v=device3">
 </head>
 <body>
   <main id="member-gate" aria-labelledby="gate-heading"><section class="gate-card">

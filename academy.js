@@ -18,7 +18,7 @@
     {name:'作文与冲刺',brief:'独立写一篇，再按结构、语法和用词修改。'}
   ];
   const taskDefs={
-    words:{label:'今日单词',desc:'先复习到期的词，再学新词。',href:'words/today'},
+    words:{label:'今日单词',desc:'有词到期时，可以先复习，也可以直接学新词。',href:'words/task'},
     patterns:{label:'今日句型',desc:'拆一句，练三题，再自己写一句。',href:'patterns/today'},
     papers:{label:'真题练习',desc:'看原卷，做本次指定练习，记录错因。',href:'papers/today'},
     writing:{label:'作文训练',desc:'读题、起草、对照范文，留下一次修改。',href:'writing/today'}

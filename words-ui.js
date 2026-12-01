@@ -17,10 +17,11 @@
   const nameOf=w=>w.display||w.word;
   const pageSize=24;
   const intervals = [1, 3, 7, 14, 30];
+  const reviewThenNew='review?next=today';
   const entry=(map,id)=>map&&Object.hasOwn(map,id)?map[id]:undefined;
   const filters = {search:'',level:'',topic:'',scope:'all',page:1,lastTrack:''};
   const esc = value => S.esc(String(value == null ? '' : value));
-  let path = '',shownCard='';
+  let path = '',shownCard='',continueAfterReview=false;
 
   function memory() {
     const m = S.state.words || (S.state.words = {});
@@ -160,6 +161,16 @@
     if (!b || b.date !== S.today()) return stats.newToday>=stats.quota?'查看今日结果':'开始今日新词';
     return b.done ? (activeGroup(b).done?'查看今日结果':'继续学习') : '继续今日新词';
   }
+  function dailyTask() {
+    const stats=overview();
+    if(!stats.due){location.replace('#/words/today');return;}
+    const remaining=Math.min(stats.fresh,Math.max(0,stats.quota-stats.newToday));
+    const newLabel=remaining?'直接学新词':'查看今日新词';
+    S.view({title:'今日单词',back:'today',body:'<section class="card stack word-module">'+
+      '<h2>今天要先复习吗？</h2><p>有 <strong>'+stats.due+'</strong> 个词到期，今日还可学 <strong>'+remaining+'</strong> 个新词。</p>'+
+      '<div class="actions">'+S.link('words/'+reviewThenNew,'先复习','primary')+S.link('words/today',newLabel,'secondary')+'</div>'+
+      '<p class="meta">跳过的词会留在「待复习」里。</p></section>'});
+  }
   function matchingCards() {
     const term=filters.search.toLowerCase().trim(), m=memory(),today=S.today(),pool=pools[filters.level]||library,excluded=m.excluded?.[trackNow()]||{};
     const match=pool.filter(card=>(!filters.topic||card.topic===filters.topic) &&
@@ -222,7 +233,7 @@
   let settingsBack='words';
   function wordSettings(from){
     const soloId=from.startsWith('w/')?from.slice(2):from;
-    settingsBack=['today','review'].includes(from)?'words/'+from:byId.has(soloId)?cardRoute(soloId):'words';
+    settingsBack=['today','review',reviewThenNew].includes(from)?'words/'+from:byId.has(soloId)?cardRoute(soloId):'words';
     const pref=preferences(),max=(pools[trackNow()]||library).length;
     function option(mode,title,detail){return '<label class="word-mode"><input type="radio" name="learnMode" value="'+mode+'" '+(pref.mode===mode?'checked':'')+'><span><strong>'+title+'</strong><small>'+detail+'</small></span></label>';}
     S.view({title:'单词学习设置',back:settingsBack,body:'<form class="card stack word-module" data-word-settings><label class="word-filter" for="word-goal">'+esc(scopes[trackNow()])+' · 每日新词量<input id="word-goal" type="number" inputmode="numeric" min="1" max="'+max+'" step="1" required value="'+pref.size+'"></label><div class="actions">'+[6,10,20,30,50,100].filter(n=>n<=max).map(n=>button('set-size',n+' 词','pill',n)).join('')+'</div><p class="meta">按当天第一次学过的不同单词计数。到期复习另算，已经开始的卡片可以接着做。</p><fieldset class="word-modes"><legend>默认学习模式</legend>'+option('fast','速过','只看英文判断会不会。不会的词可以看中文、听发音，自动加入收藏。')+option('deep','精学','回忆词义、翻卡看用法，再遮住英文练拼写。')+'</fieldset><button class="primary" type="submit">保存设置</button></form>'});
@@ -337,6 +348,7 @@
     shownCard=cardStamp(frame);
     const isReview=state.kind==='review';
     if(isReview&&(state.done||!card)){
+      if(continueAfterReview){location.replace('#/words/today');return;}
       S.view({title:'到期复习',back:'words',body:'<section class="card stack word-module"><h2>今天的到期词已清空</h2><p>'+(state.ids.length?'本组复习了 '+state.ids.length+' 个词。':'有词到期时，会在这里出现。')+'</p><div class="actions">'+S.link('words/today','学今日新词','primary')+S.link('words','回到词库','secondary')+'</div></section>'});return;
     }
     if(isDaily&&!card&&!state.ids.length){
@@ -392,7 +404,8 @@
       }
     }
     const help='<details class="word-audio-help" data-voice-help><summary>听不到声音？</summary><p class="meta">用下面的播放器直接播放这个词。</p><audio data-native-word controls preload="none" aria-label="备用单词播放器"></audio><p class="meta">也可以测试一声短音。若进度条在走却听不到，请在播放时调大媒体音量，并确认声音从手机还是耳机输出。</p><button type="button" class="secondary" data-tone>测试提示音</button><p class="meta" role="status" data-tone-status></p></details>';
-    const setting=S.link('words/settings?from='+encodeURIComponent(isDaily?path:'w/'+card.id),'调整词量与模式','text-link');
+    const returnTo=continueAfterReview?reviewThenNew:isDaily?path:'w/'+card.id;
+    const setting=S.link('words/settings?from='+encodeURIComponent(returnTo),'调整词量与模式','text-link');
     const skipped=entry(memory().excluded?.[trackNow()],card.id),canExclude=!isDaily&&(pools[trackNow()]||library).includes(card);
     const move=canExclude?button(skipped?'include':'exclude',skipped?'恢复到当前计划':'从当前计划移出','text-link',card.id):'';
     S.view({title:isReview?'到期复习':isDaily?'今日单词':'单词卡',kicker:progress,back:'words',body:'<section class="card stack word-module">'+(fast?'':top)+inner+(inner.includes('data-word-voice')?help:'')+'</section><div class="extra-links">'+setting+move+'</div>'});
@@ -575,8 +588,10 @@
   }
   function route({id,query}) {
     stopVoice();path=id||'';
+    continueAfterReview=path==='review'&&query?.get('next')==='today';
     if(path==='settings')wordSettings(query?.get('from')||'');
     else if (path==='sources') sources();
+    else if(path==='task')dailyTask();
     else if(path==='today'){reconcileNew(daily());studyCard();}
     else if(path==='review'){reconcileReview();studyCard();}
     else if(path==='list'){
@@ -651,6 +666,7 @@
   window.addEventListener('hashchange',leaveVoice);
   window.addEventListener('fullstop-progress-restored',()=>{
     if(!S.state.goal||!/^#\/words(?:[/?]|$)/.test(location.hash)||path==='settings'||path==='sources')return;
+    if(path==='task'){dailyTask();return;}
     const oldFocus=document.activeElement;
     const field=oldFocus?.matches('[data-word-answer]')?'[data-word-answer]':oldFocus?.matches('[data-word-search]')?'[data-word-search]':'';
     const start=field?oldFocus.selectionStart:null,end=field?oldFocus.selectionEnd:null;

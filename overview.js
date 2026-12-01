@@ -37,7 +37,7 @@
       '</div><div class="overview-count"><strong>' + recent + '</strong><span> / ' + quota + ' 个新词</span></div>' +
       '<progress class="overview-meter" max="' + Math.max(1, quota) + '" value="' + Math.min(recent,quota) + '" aria-label="今日新词进度"></progress>' +
       '<p class="meta">已学 ' + (words.learned || 0) + ' 个，其中已掌握 ' + (words.mastered || 0) + ' 个</p>' +
-      '<div class="actions">' + S.link('words/today','学习单词','primary') + S.link('words/review','待复习 '+ due +' 个') + '</div></section>' +
+      '<div class="actions">' + S.link('words/task','学习单词','primary') + S.link('words/review','待复习 '+ due +' 个') + '</div></section>' +
       '<section class="overview-modules"><h2>学习记录</h2>' +
       row('patterns','句型与语法',patterns+' 个句型已练 · '+attempts.length+' 道专项已做') +
       row('papers','真题',started+' 套已作答 · '+handedIn+' 道大题已提交') +
